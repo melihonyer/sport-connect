@@ -1093,6 +1093,9 @@ sayfa kartı kendisi açar (uygulamada `appUrlOpen` de bu parametreyi okur).
   (varsayılan) · kendi fotoğrafın (telefonda kalır, sunucuya GİTMEZ; üstüne düz %28 karartma) · düz Deep Teal / White Smoke.
   Fotoğraf iki parmakla büyür, sürüklenir. Üst satır, başlık, takım adı, tarih ve yer: parça başına renk (kurumsal palet,
   `tailwind.config.js`'ten okunur), joystick (280 px/sn, küp eğri) + önizlemede sürükleme; takım adı ve tarih/yer gizlenebilir.
+  **Düzen "seç, sonra düzenle"** (Melih: "daha efektif"): zemin tek satırda 4 kare; altında öğe düğmeleri (Fotoğraf ·
+  parçalar), seçili öğenin TEK kutusu (hiza + göster + renkler ya da yakınlaştırma) ve TEK joystick. Önizlemede bir yazıya
+  dokunmak onu seçer (`drawStory` `s.boxes`'a kutu yazar), boş yere dokunmak fotoğrafı.
   Logo ve muuvlink.app etiketi sabit (ortada). **Hiza parça başına seçilir (sol · orta · sağ), varsayılan SOL** (Melih);
   kenar boşluğu 84 px (güvenli alanın içinde).
   Takım adı etkinlik adının içinde geçiyorsa ("Beykoz run" / "Beykozrun"; harf, boşluk, noktalama sayılmaz) takım adı

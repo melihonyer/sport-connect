@@ -157,6 +157,14 @@ export function drawStory(x, s, t) {
     const [ox, oy] = s.offsets[name] || [0, 0];
     x.save(); x.globalAlpha = p; x.translate(ox, oy + (1 - p) * 48); draw(); x.restore();
   };
+  // Önizlemede dokunulan parçayı bulmak için son haldeki kutusu (s.boxes verilmişse; payı 24 px).
+  const record = (name, w, top, bottom) => {
+    if (!s.boxes || s.hidden.has(name)) return;
+    const al = alignOf(name), ax = anchorX(al);
+    const x0 = al === "left" ? ax : al === "right" ? ax - w : ax - w / 2;
+    const [ox, oy] = s.offsets[name] || [0, 0];
+    s.boxes[name] = { x0: x0 + ox - 24, x1: x0 + w + ox + 24, y0: top + oy - 24, y1: bottom + oy + 24 };
+  };
 
   // Dikey logo: üstte M amblemi, altında yazı logosu (sabit).
   const top = 250, MARK = 92, LW = 210, lsc = LW / 353.5, LH = 43.6 * lsc;
@@ -177,6 +185,9 @@ export function drawStory(x, s, t) {
   // Üst satır, harf aralıklı (letterSpacing son harfe de boşluk ekler → yarısı kadar kaydır).
   let y = wordTop + LH + 80;
   const kickerY = y;
+  x.font = `800 38px ${FONT}`; spaced("10px");
+  record("kicker", x.measureText(s.kicker || "").width, kickerY - 30, kickerY + 8);
+  spaced("0px");
   part("kicker", 0.25, 0.85, () => {
     x.fillStyle = s.colors.kicker; x.font = `800 38px ${FONT}`; spaced("10px");
     const ax = setAlign("kicker"), al = alignOf("kicker");
@@ -207,9 +218,11 @@ export function drawStory(x, s, t) {
     }
     setSize(size); rows = wrap().slice(0, 3);
   }
+  const titleW = Math.min(MAXW, Math.max(...rows.map((r) => x.measureText(r).width)));
   spaced("0px");
   y += 14 + size * 0.84;
   const titleY = y, titleSize = size;
+  record("title", titleW, titleY - size * 0.8, titleY + (rows.length - 1) * size * 1.02 + size * 0.15);
   part("title", 0.5, 1.3, () => {
     spaced("-2px"); setSize(titleSize); x.fillStyle = s.colors.title;
     const ax = setAlign("title");
@@ -230,6 +243,7 @@ export function drawStory(x, s, t) {
     if (orows.length > 2) shown[1] = `${shown[1].replace(/\s+\S*$/, "")}…`;
     y -= 6;
     const orgY = y, orgSize = os;
+    record("org", Math.min(MAXW, Math.max(...shown.map((r) => x.measureText(r).width))), orgY, orgY + os * 0.9 + (shown.length - 1) * os * 1.15 + os * 0.25);
     part("org", 0.9, 1.5, () => {
       x.fillStyle = s.colors.org; x.font = `700 ${orgSize}px ${FONT}`;
       const ax = setAlign("org");
@@ -241,6 +255,8 @@ export function drawStory(x, s, t) {
   // Sarı çizgi + tarih / yer.
   const infoY = y;
   const lines = (s.lines || []).filter(Boolean);
+  x.font = `700 38px ${FONT}`;
+  record("info", Math.min(MAXW, Math.max(120, ...lines.map((l) => x.measureText(l).width))), infoY, infoY + 84 + Math.max(0, lines.length - 1) * 52 + 12);
   part("info", 1.3, 1.9, () => {
     const bw = 120 * (0.15 + 0.85 * span(t, 1.3, 1.9, easeInOut));
     const ial = alignOf("info"), ax = anchorX(ial);
@@ -397,7 +413,9 @@ export default function StoryShareModal({ spec, onClose, t, showToast, logoPaths
     const id = requestAnimationFrame(() => {
       const ctx = c.getContext("2d");
       ctx.setTransform(c.width / W, 0, 0, c.width / W, 0, 0);
-      drawStory(ctx, scene, VIDEO_SECONDS);
+      const boxes = {};
+      drawStory(ctx, { ...scene, boxes }, VIDEO_SECONDS);
+      boxesRef.current = boxes;
       if (showSafe) drawSafeArea(ctx);
     });
     return () => cancelAnimationFrame(id);
@@ -406,6 +424,7 @@ export default function StoryShareModal({ spec, onClose, t, showToast, logoPaths
   // Paylaşılacak görsel son değişiklikten biraz sonra (joystick'in her karesinde değil).
   // Video düşer: artık ekrandakiyle aynı değil.
   const sceneRef = useRef(null);
+  const boxesRef = useRef({});
   useEffect(() => {
     sceneRef.current = scene;
     setStill(null); setVideo(null);
@@ -430,9 +449,22 @@ export default function StoryShareModal({ spec, onClose, t, showToast, logoPaths
   const nudgers = useMemo(() => Object.fromEntries(PARTS.map((p) => [p, (dx, dy) => { setTarget(p); nudge(p, dx, dy); }])), [nudge]);
 
   // Önizlemede tek parmak seçili parçayı (ya da fotoğrafı) taşır, iki parmak fotoğrafı büyütür.
+  // Seçili öğe: düzenleme kutusu onu gösterir (gizli parça da seçilebilir, yeniden açmak için).
+  // Taşınan: seçili öğe görünürse o, gizliyse hiçbiri.
   const visibleParts = parts.filter((p) => !hidden.has(p));
-  const dragTarget = target !== "photo" && visibleParts.includes(target) ? target : photo ? "photo" : visibleParts[0];
+  const sel = target === "photo" ? (photo ? "photo" : visibleParts[0] || parts[0]) : parts.includes(target) ? target : (photo ? "photo" : parts[0]);
+  const dragTarget = sel === "photo" || visibleParts.includes(sel) ? sel : null;
+  // Önizlemede dokunulan parça seçilir; boş yere dokunmak fotoğrafı seçer.
+  const pickAt = (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const px = ((e.clientX - r.left) * W) / r.width, py = ((e.clientY - r.top) * H) / r.height;
+    const hit = [...PARTS].reverse().find((p) => { const b = boxesRef.current[p]; return b && px >= b.x0 && px <= b.x1 && py >= b.y0 && py <= b.y1; });
+    if (hit) setTarget(hit); else if (photo) setTarget("photo");
+  };
   const pointers = useRef(new Map());
+  const photoRef = useRef(null);
+  photoRef.current = photo;
+  const photoNudge = useCallback((dx, dy) => setView((v) => clampView({ ...v, x: v.x + dx, y: v.y + dy }, photoRef.current)), []);
   const frame = (dx, dy, zoomBy = 1) => setView((v) => clampView({ x: v.x + dx, y: v.y + dy, zoom: v.zoom * zoomBy }, photo));
   const onMove = (e) => {
     const ps = pointers.current;
@@ -504,7 +536,6 @@ export default function StoryShareModal({ spec, onClose, t, showToast, logoPaths
     document.body.appendChild(a); a.click(); a.remove();
   };
 
-  const chip = (on) => `px-3 h-9 rounded-full text-sm font-semibold border transition-colors ${on ? "bg-brand-600 text-white border-brand-600" : "bg-white text-ink-900 border-slate-200"}`;
   const sectionTitle = "text-xs font-bold uppercase tracking-wide text-slate-500 mb-2";
 
   return (
@@ -523,7 +554,7 @@ export default function StoryShareModal({ spec, onClose, t, showToast, logoPaths
             <div className="mx-auto rounded-xl overflow-hidden bg-smoke relative" style={{ height: "min(46dvh, 520px)", aspectRatio: "9 / 16" }}>
               <canvas ref={previewRef} width={540} height={960}
                 className="w-full h-full touch-none select-none cursor-grab active:cursor-grabbing"
-                onPointerDown={(e) => { capture(e); pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); }}
+                onPointerDown={(e) => { capture(e); if (pointers.current.size === 0) pickAt(e); pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); }}
                 onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} />
               {!ready && (
                 <span className="absolute inset-0 flex items-center justify-center text-sm text-slate-500 px-4 text-center">
@@ -534,84 +565,92 @@ export default function StoryShareModal({ spec, onClose, t, showToast, logoPaths
             <p className="mt-2 text-xs text-slate-500 text-center">{t("story.moveHint")}</p>
           </div>
 
-          {/* Ayarlar */}
-          <div className="mt-4 md:mt-0 md:flex-1 md:min-w-0 space-y-5">
+          {/* Ayarlar: zemin, öğe seçimi, seçili öğenin tek düzenleme kutusu */}
+          <div className="mt-4 md:mt-0 md:flex-1 md:min-w-0 space-y-4">
             <div>
               <p className={sectionTitle}>{t("story.bg")}</p>
-              <div className="flex flex-wrap items-center gap-2">
-                <button type="button" className={chip(bg === "sport")} onClick={() => pickBg("sport")}>{t("story.bgSport")}</button>
-                <button type="button" className={chip(bg === "own")} onClick={() => (own ? pickBg("own") : fileRef.current?.click())}>
-                  <span className="inline-flex items-center gap-1.5"><ImagePlus className="w-4 h-4" /> {t("story.bgOwn")}</span>
-                </button>
-                <span className="flex items-center gap-2">
-                  <span className="text-sm text-slate-500 ml-1">{t("story.bgFlat")}</span>
-                  {["deep", "smoke"].map((k) => (
-                    <button key={k} type="button" aria-label={`${t("story.bgFlat")} ${k === "deep" ? 1 : 2}`} aria-pressed={bg === k} onClick={() => pickBg(k)}
-                      className={`w-9 h-9 rounded-full border ${bg === k ? "ring-2 ring-offset-2 ring-brand-600 border-transparent" : "border-slate-300"}`}
-                      style={{ background: FLAT_BG[k] }} />
-                  ))}
-                </span>
+              <div className="grid grid-cols-4 gap-2">
+                {[["sport", t("story.bgSport")], ["own", t("story.bgOwn")], ["deep", `${t("story.bgFlat")} 1`], ["smoke", `${t("story.bgFlat")} 2`]].map(([k, label]) => (
+                  <button key={k} type="button" title={label} aria-label={label} aria-pressed={bg === k}
+                    onClick={() => (k === "own" && !own ? fileRef.current?.click() : pickBg(k))}
+                    className={`relative h-14 rounded-xl overflow-hidden border flex items-center justify-center ${bg === k ? "ring-2 ring-offset-2 ring-brand-600 border-transparent" : "border-slate-200"}`}
+                    style={{ background: FLAT_BG[k] || STORY_COLORS.white }}>
+                    {k === "sport" && <img src={`/story/${sportFile}.jpg`} alt="" className="absolute inset-0 w-full h-full object-cover" />}
+                    {k === "own" && (own ? <img src={own.url} alt="" className="absolute inset-0 w-full h-full object-cover" /> : <ImagePlus className="w-5 h-5 text-brand-600" />)}
+                  </button>
+                ))}
               </div>
               <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { pickOwn(e.target.files?.[0]); e.target.value = ""; }} />
               {bg === "own" && (
                 <button type="button" onClick={() => fileRef.current?.click()} className="mt-2 text-sm font-semibold text-brand-600 underline underline-offset-2">{t("story.ownAgain")}</button>
               )}
-              {photo && (
-                <div className="mt-3 flex items-center gap-3">
-                  <button type="button" onClick={() => setTarget("photo")} className={chip(dragTarget === "photo")}>{t("story.photo")}</button>
-                  <input type="range" min="1" max={PHOTO_ZOOM_MAX} step="0.01" value={view.zoom} aria-label={t("story.zoom")}
-                    onChange={(e) => { setTarget("photo"); setView((v) => clampView({ ...v, zoom: Number(e.target.value) }, photo)); }}
-                    className="flex-1 accent-brand-600" />
-                </div>
-              )}
             </div>
 
             <div>
-              <p className={sectionTitle}>{t("story.colors")}</p>
-              <ul className="space-y-3">
-                {parts.map((p) => {
-                  const off = hidden.has(p);
-                  const label = t(PART_LABEL[p]);
+              <div className="flex flex-wrap gap-1.5">
+                {[...(photo ? ["photo"] : []), ...parts].map((p) => {
+                  const off = p !== "photo" && hidden.has(p);
                   return (
-                    <li key={p} className={`flex items-center gap-3 rounded-xl p-2 -mx-2 ${dragTarget === p ? "bg-brand-50" : ""}`}>
-                      <div className="flex-1 min-w-0">
+                    <button key={p} type="button" onClick={() => setTarget(p)} aria-pressed={sel === p}
+                      className={`flex-shrink-0 inline-flex items-center gap-1 px-3 h-9 rounded-full text-sm font-semibold border transition-colors ${sel === p ? "bg-brand-600 text-white border-brand-600" : "bg-white border-slate-200 " + (off ? "text-slate-400" : "text-ink-900")}`}>
+                      {off && <EyeOff className="w-3.5 h-3.5" />}{p === "photo" ? t("story.photo") : t(PART_LABEL[p])}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="mt-2 rounded-2xl bg-smoke p-3 flex items-center gap-3">
+                <div className="flex-1 min-w-0 space-y-3">
+                  {sel === "photo" ? (
+                    <label className="block">
+                      <span className="text-xs font-semibold text-slate-500">{t("story.zoom")}</span>
+                      <input type="range" min="1" max={PHOTO_ZOOM_MAX} step="0.01" value={view.zoom}
+                        onChange={(e) => setView((v) => clampView({ ...v, zoom: Number(e.target.value) }, photo))}
+                        className="mt-1 w-full accent-brand-600" />
+                    </label>
+                  ) : (() => {
+                    const off = hidden.has(sel);
+                    const label = t(PART_LABEL[sel]);
+                    return (
+                      <>
                         <div className="flex items-center gap-1">
-                          <button type="button" onClick={() => !off && setTarget(p)} disabled={off}
-                            className={`text-sm font-semibold truncate ${off ? "text-slate-400 line-through" : "text-ink-900"}`}>{label}</button>
-                          {HIDEABLE.has(p) && (
-                            <button type="button" onClick={() => togglePart(p)} aria-pressed={!off} aria-label={`${t("story.show")}: ${label}`}
-                              className="w-9 h-9 -my-2 rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-100">
-                              {off ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                            </button>
-                          )}
-                          <span className={`ml-auto flex items-center ${off ? "opacity-40 pointer-events-none" : ""}`}>
+                          <span className={`flex items-center rounded-lg bg-white p-0.5 ${off ? "opacity-40 pointer-events-none" : ""}`}>
                             {ALIGNS.map((a) => {
                               const Icon = ALIGN_ICON[a];
-                              const on = (align[p] || "left") === a;
+                              const on = (align[sel] || "left") === a;
                               return (
                                 <button key={a} type="button" aria-label={`${label} · ${t(ALIGN_LABEL[a])}`} aria-pressed={on}
-                                  onClick={() => { setTarget(p); setAlignState((v) => ({ ...v, [p]: a })); }}
-                                  className={`w-9 h-9 -my-2 rounded-lg flex items-center justify-center ${on ? "text-brand-600 bg-brand-100" : "text-slate-400 hover:bg-slate-100"}`}>
+                                  onClick={() => setAlignState((v) => ({ ...v, [sel]: a }))}
+                                  className={`w-9 h-9 rounded-md flex items-center justify-center ${on ? "text-white bg-brand-600" : "text-slate-500 hover:bg-slate-100"}`}>
                                   <Icon className="w-4 h-4" />
                                 </button>
                               );
                             })}
                           </span>
+                          {HIDEABLE.has(sel) && (
+                            <button type="button" onClick={() => togglePart(sel)} aria-pressed={!off} aria-label={`${t("story.show")}: ${label}`}
+                              className={`ml-auto inline-flex items-center gap-1.5 h-9 px-2.5 rounded-lg text-sm font-semibold ${off ? "bg-brand-600 text-white" : "bg-white text-slate-600"}`}>
+                              {off ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />} {t("story.show")}
+                            </button>
+                          )}
                         </div>
-                        <div className={`mt-1.5 flex flex-wrap gap-1.5 ${off ? "opacity-40 pointer-events-none" : ""}`}>
+                        <div className={`flex flex-wrap gap-2 ${off ? "opacity-40 pointer-events-none" : ""}`}>
                           {COLOR_KEYS.map((k) => (
-                            <button key={k} type="button" aria-label={`${label} · ${k}`} aria-pressed={colorKey(p) === k}
-                              onClick={() => { setTarget(p); setColors((c) => ({ ...c, [p]: k })); }}
-                              className={`w-7 h-7 rounded-full border ${colorKey(p) === k ? "ring-2 ring-offset-1 ring-brand-600 border-transparent" : "border-slate-300"}`}
+                            <button key={k} type="button" aria-label={`${label} · ${k}`} aria-pressed={colorKey(sel) === k}
+                              onClick={() => setColors((c) => ({ ...c, [sel]: k }))}
+                              className={`w-8 h-8 rounded-full border ${colorKey(sel) === k ? "ring-2 ring-offset-2 ring-offset-smoke ring-brand-600 border-transparent" : "border-slate-300"}`}
                               style={{ background: STORY_COLORS[k] }} />
                           ))}
                         </div>
-                      </div>
-                      {!off && <Joystick label={`${label} · ${t("story.moveHint")}`} onNudge={nudgers[p]} />}
-                    </li>
-                  );
-                })}
-              </ul>
+                      </>
+                    );
+                  })()}
+                </div>
+                {dragTarget && (
+                  <Joystick size={76} label={`${sel === "photo" ? t("story.photo") : t(PART_LABEL[sel])} · ${t("story.moveHint")}`}
+                    onNudge={sel === "photo" ? photoNudge : nudgers[sel]} />
+                )}
+              </div>
             </div>
 
             <div className="flex items-center justify-between">
@@ -699,7 +738,7 @@ function Joystick({ onNudge, label, size = 60 }) {
 
   return (
     <div role="group" aria-roledescription="joystick" tabIndex={0} aria-label={label}
-      className="relative flex-shrink-0 flex items-center justify-center rounded-full bg-smoke ring-1 ring-slate-200 touch-none select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600"
+      className="relative flex-shrink-0 flex items-center justify-center rounded-full bg-white ring-1 ring-slate-200 touch-none select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600"
       style={{ width: size, height: size }}
       onPointerDown={(e) => {
         const r = e.currentTarget.getBoundingClientRect();
