@@ -1088,6 +1088,15 @@ sayfa kartı kendisi açar (uygulamada `appUrlOpen` de bu parametreyi okur).
   (fotoğrafın altındaki sporcuların üstüne binince okunmuyordu).
 - Pencere mobilde alt menünün (zIndex 999999) ÜSTÜNDE: `zIndex: 1000000`;
   önizleme yüksekliği ekrana göre (`46dvh`). Yoksa uygulamada buton kesiliyor.
+- **Düzenleyici + video** (2 Aralık 2026, Melih; Training Agents'taki paylaşım kartının karşılığı): kod `StoryStudio.jsx`
+  (tembel yüklenir; çizim `drawStory(ctx, s, t)`, yazı tipi ve branş fotoğrafı eşlemesi de orada). Zemin: branş fotoğrafı
+  (varsayılan) · kendi fotoğrafın (telefonda kalır, sunucuya GİTMEZ; üstüne düz %28 karartma) · düz Deep Teal / White Smoke.
+  Fotoğraf iki parmakla büyür, sürüklenir. Üst satır, başlık, takım adı, tarih ve yer: parça başına renk (kurumsal palet,
+  `tailwind.config.js`'ten okunur), joystick (280 px/sn, küp eğri) + önizlemede sürükleme; takım adı ve tarih/yer gizlenebilir.
+  Logo ve muuvlink.app etiketi sabit. Güvenli alan çizgisi (üst 250, alt 380, yan 60) yalnız önizlemede. Video 6 sn
+  1080×1920 MP4 (mediabunny 1.59.1, WebCodecs H.264, kare kare; ~1 MB, masaüstünde ~2 sn); iki dokunuş: "Videoyu hazırla"
+  → "Videoyu paylaş/indir" (paylaşım menüsü taze dokunuş ister). Videoyu yapamayan cihazda ve Android uygulamasında
+  (dosya paylaşamıyor) video düğmesi yok. Hazır fotoğraf olarak yalnız `public/story/` (Melih). Metinler `story.*` (7 dil).
 - Kartı kontrol etmek: `dist`'i yerelde sunup (API canlıya salt GET ile), sayfayı
   `?hikaye=1` ile açıp önizleme görselini kaydetmek. Kod içine test kancası
   bırakılmaz.

@@ -171,6 +171,7 @@ const lazyWithReload = (factory) => React.lazy(() => factory().catch((err) => {
 const TrainingsMapViewLazy = lazyWithReload(() => import("./TrainingsMapView"));
 const ActivityChartLazy    = lazyWithReload(() => import("./ActivityChart"));
 const RouteMapLazy         = lazyWithReload(() => import("./RouteMap"));
+const StoryStudioLazy      = lazyWithReload(() => import("./StoryStudio"));
 
 // Training Agents taslağı: doğrulanmış içerik burada, kendi süresiyle saklanır.
 const TA_DRAFT_KEY = "taDraft";
@@ -2052,194 +2053,12 @@ async function shareBadgeCard(badge, earned, dateStr, texts) {
 // Kurumsal renkler: başlık deep teal, vurgu çizgisi sarı. Üstte ~250px ve altta
 // ~250px Instagram'ın profil satırı / yanıt kutusu altında kalır; içerik ondan içeride.
 // Başlık önce tek satırda küçülür (en az 88px), sığmazsa en çok 3 satıra bölünür.
-// Kartın yazı tipi kendi sunucumuzdan, ayrı bir adla. Sitenin Google Fonts
-// Montserrat'ı canvas'ta görünmüyordu (Chrome Times'a düşüyordu). Yunanca harfler
-// sitedeki gibi Manrope'tan.
-const STORY_FONT_FACES = [
-  ["montserrat-latin-800", "800", "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD"],
-  ["montserrat-latin-ext-800", "800", "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF"],
-  ["montserrat-latin-700", "700", "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD"],
-  ["montserrat-latin-ext-700", "700", "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF"],
-  // Yunanca ayrı ailede: aynı adda "300 800" ağırlık aralıklı bir yüz, Chrome
-  // canvas'ında 800'lük Türkçe harfleri (Ş, İ, Ğ) yedek yazı tipine düşürüyordu.
-  ["manrope-greek", "300 800", "U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF", "MuuvStoryGr"],
-];
-let storyFontsPromise = null;
-function loadStoryFonts() {
-  if (!storyFontsPromise) {
-    storyFontsPromise = Promise.all(STORY_FONT_FACES.map(([file, weight, unicodeRange, family = "MuuvStory"]) => {
-      const f = new FontFace(family, `url(/fonts/${file}.woff2) format("woff2")`, { weight, unicodeRange });
-      document.fonts.add(f);
-      return f.load().catch(() => null);
-    })).catch(() => null);
-  }
-  return storyFontsPromise;
-}
-
-// Branşa göre fotoğraf (public/story/<dosya>.jpg). Anahtarlar sports.* ile aynı;
-// listede olmayan branş (Diğer dahil) "diger" fotoğrafına düşer. Fotoğraflarda
-// sporcular alt yarıda: üstteki logo ve başlık onların üstüne binmesin.
-// dark: zemin koyu/doygun → yazılar beyaz (deep teal okunmuyor).
-const STORY_BG_BY_SPORT = {
-  "Koşu": "kosu", "Yüzme": "yuzme", "Triatlon": "triatlon", "Bisiklet": "bisiklet",
-  "Yürüyüş": "yuruyus", "Trekking": "trekking", "Padel": "padel", "Crossfit": "crossfit",
-  "Pilates": "pilates", "Yoga": "yoga", "Voleybol": "voleybol", "Tenis": "tenis",
-  "Basketbol": "basketbol", "Futbol": "futbol", "Kano": "kano", "Kürek": "kurek",
-  "Canicross": "canicross", "Bikejoring": "bikejoring", "Dog Triatlon": "canicross",
-};
-const STORY_DARK_BG = new Set(["tenis", "futbol", "kurek"]);
-const storyBgFor = (sport) => STORY_BG_BY_SPORT[sport] || "diger";
-async function storyCardBlob({ kicker, title, org, lines = [], lang = "tr", sport }) {
-  const W = 1080, H = 1920, MAXW = 920, FONT = "MuuvStory, MuuvStoryGr, sans-serif";
-  await loadStoryFonts();
-  const canvas = document.createElement("canvas");
-  canvas.width = W; canvas.height = H;
-  const x = canvas.getContext("2d");
-  x.fillStyle = "#e7e5e0"; x.fillRect(0, 0, W, H);
-  const bg = storyBgFor(sport);
-  const dark = STORY_DARK_BG.has(bg);
-  const INK = dark ? "#ffffff" : "#1F2121", BRAND = dark ? "#ffffff" : "#114956";
-  try { x.drawImage(await loadImageRobust(`/story/${bg}.jpg`), 0, 0, W, H); }
-  catch (_) {
-    try { x.drawImage(await loadImageRobust("/story/diger.jpg"), 0, 0, W, H); } catch (_) { /* düz zemin kalır */ }
-  }
-
-  // Dikey logo: üstte M amblemi (favicon, şeffaf), altında yazı logosu.
-  const top = 250, MARK = 92, LW = 210, sc = LW / 353.5, LH = 43.6 * sc;
-  try { x.drawImage(await loadImageRobust("/icons/favicon.png"), (W - MARK) / 2, top, MARK, MARK * 491 / 500); } catch (_) {}
-  const wordTop = top + MARK + 18;
-  x.save(); x.translate((W - LW) / 2, wordTop); x.scale(sc, sc); x.fillStyle = BRAND;
-  for (const d of MUUVLINK_LOGO_PATHS) x.fill(new Path2D(d));
-  x.restore();
-
-  x.textAlign = "center"; x.textBaseline = "alphabetic";
-  const spaced = (px) => { try { x.letterSpacing = px; } catch (_) {} };
-
-  // Üst satır, harf aralıklı (letterSpacing son harfe de boşluk ekler → yarısı kadar kaydır)
-  let y = wordTop + LH + 50 + 30;
-  x.fillStyle = INK; x.font = `800 38px ${FONT}`; spaced("10px");
-  x.fillText(kicker, W / 2 + 5, y, MAXW);
-  spaced("0px");
-
-  // Başlık
-  const T = String(title || "").trim().toLocaleUpperCase(lang);
-  const words = T.split(/\s+/);
-  const setSize = (sz) => { x.font = `800 ${sz}px ${FONT}`; };
-  const wrap = () => {
-    const out = []; let cur = "";
-    for (const w of words) {
-      const next = cur ? `${cur} ${w}` : w;
-      if (!cur || x.measureText(next).width <= MAXW) cur = next; else { out.push(cur); cur = w; }
-    }
-    if (cur) out.push(cur);
-    return out;
-  };
-  let size = 120, rows = [T];
-  for (; size >= 88; size -= 2) { setSize(size); if (x.measureText(T).width <= MAXW) break; }
-  if (size < 88) {
-    for (size = 84; size > 56; size -= 2) {
-      setSize(size); rows = wrap();
-      if (rows.length <= 3 && rows.every((r) => x.measureText(r).width <= MAXW)) break;
-    }
-    setSize(size); rows = wrap().slice(0, 3);
-  }
-  spaced("-2px"); x.fillStyle = BRAND;
-  y += 14 + size * 0.84;
-  rows.forEach((r, i) => x.fillText(r, W / 2, y + i * size * 1.02, MAXW));
-  spaced("0px");
-  y += (rows.length - 1) * size * 1.02 + size * 0.2 + 40;
-
-  // Kimin etkinliği (14 Kasım 2026, Melih): takım ya da organizatör adı, yazıldığı haliyle, en çok 2 satır.
-  // Logo çizilmez: başka alan adındaki görsel tuvali kirletip dışa aktarmayı engelleyebilir.
-  const orgName = String(org || "").replace(/\s+/g, " ").trim();
-  if (orgName) {
-    x.fillStyle = BRAND;
-    let os = 50;
-    for (; os > 36; os -= 2) { x.font = `700 ${os}px ${FONT}`; if (x.measureText(orgName).width <= MAXW) break; }
-    const ow = orgName.split(" "), orows = [];
-    let cur = "";
-    for (const w of ow) { const nx = cur ? `${cur} ${w}` : w; if (!cur || x.measureText(nx).width <= MAXW) cur = nx; else { orows.push(cur); cur = w; } }
-    if (cur) orows.push(cur);
-    const shown = orows.slice(0, 2);
-    if (orows.length > 2) shown[1] = `${shown[1].replace(/\s+\S*$/, "")}…`;
-    y -= 6;
-    shown.forEach((r, i) => x.fillText(r, W / 2, y + os * 0.9 + i * os * 1.15, MAXW));
-    y += os * 0.9 + (shown.length - 1) * os * 1.15 + 44;
-  }
-
-  x.fillStyle = "#F4F818"; roundRectPath(x, W / 2 - 60, y, 120, 10, 5); x.fill();
-  y += 10 + 44 + 30;
-
-  x.fillStyle = INK; x.font = `700 38px ${FONT}`;
-  lines.filter(Boolean).forEach((l, i) => x.fillText(l, W / 2, y + i * 52, MAXW));
-
-  // Adres: fotoğrafın altında sporcular olabiliyor → her zeminde okunsun diye
-  // yarı saydam beyaz etiket içinde.
-  x.font = `700 32px ${FONT}`; spaced("1px");
-  const uw = x.measureText("muuvlink.app").width + 56, uy = H - 350;
-  x.fillStyle = "rgba(255,255,255,0.88)"; roundRectPath(x, (W - uw) / 2, uy, uw, 64, 32); x.fill();
-  x.fillStyle = "#114956"; x.fillText("muuvlink.app", W / 2 + 0.5, uy + 43);
-  spaced("0px");
-
-  return await new Promise((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("toBlob null"))), "image/png"));
-}
+// Kartın çizimi, düzenleyici ve video: StoryStudio.jsx (tembel yüklenir).
 
 // Instagram glifi (lucide'de marka ikonları yok). simple-icons, CC0.
 const InstagramGlyph = ({ className = "w-4 h-4" }) => (
   <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden="true"><path d="M7.0301.084c-1.2768.0602-2.1487.264-2.911.5634-.7888.3075-1.4575.72-2.1228 1.3877-.6652.6677-1.075 1.3368-1.3802 2.127-.2954.7638-.4956 1.6365-.552 2.914-.0564 1.2775-.0689 1.6882-.0626 4.947.0062 3.2586.0206 3.6671.0825 4.9473.061 1.2765.264 2.1482.5635 2.9107.308.7889.72 1.4573 1.388 2.1228.6679.6655 1.3365 1.0743 2.1285 1.38.7632.295 1.6361.4961 2.9134.552 1.2773.056 1.6884.069 4.9462.0627 3.2578-.0062 3.668-.0207 4.9478-.0814 1.28-.0607 2.147-.2652 2.9098-.5633.7889-.3086 1.4578-.72 2.1228-1.3881.665-.6682 1.0745-1.3378 1.3795-2.1284.2957-.7632.4966-1.636.552-2.9124.056-1.2809.0692-1.6898.063-4.948-.0063-3.2583-.021-3.6668-.0817-4.9465-.0607-1.2797-.264-2.1487-.5633-2.9117-.3084-.7889-.72-1.4568-1.3876-2.1228C21.2982 1.33 20.628.9208 19.8378.6165 19.074.321 18.2017.1197 16.9244.0645 15.6471.0093 15.236-.005 11.977.0014 8.718.0076 8.31.0215 7.0301.0839m.1402 21.6932c-1.17-.0509-1.8053-.2453-2.2287-.408-.5606-.216-.96-.4771-1.3819-.895-.422-.4178-.6811-.8186-.9-1.378-.1644-.4234-.3624-1.058-.4171-2.228-.0595-1.2645-.072-1.6442-.079-4.848-.007-3.2037.0053-3.583.0607-4.848.05-1.169.2456-1.805.408-2.2282.216-.5613.4762-.96.895-1.3816.4188-.4217.8184-.6814 1.3783-.9003.423-.1651 1.0575-.3614 2.227-.4171 1.2655-.06 1.6447-.072 4.848-.079 3.2033-.007 3.5835.005 4.8495.0608 1.169.0508 1.8053.2445 2.228.408.5608.216.96.4754 1.3816.895.4217.4194.6816.8176.9005 1.3787.1653.4217.3617 1.056.4169 2.2263.0602 1.2655.0739 1.645.0796 4.848.0058 3.203-.0055 3.5834-.061 4.848-.051 1.17-.245 1.8055-.408 2.2294-.216.5604-.4763.96-.8954 1.3814-.419.4215-.8181.6811-1.3783.9-.4224.1649-1.0577.3617-2.2262.4174-1.2656.0595-1.6448.072-4.8493.079-3.2045.007-3.5825-.006-4.848-.0608M16.953 5.5864A1.44 1.44 0 1 0 18.39 4.144a1.44 1.44 0 0 0-1.437 1.4424M5.8385 12.012c.0067 3.4032 2.7706 6.1557 6.173 6.1493 3.4026-.0065 6.157-2.7701 6.1506-6.1733-.0065-3.4032-2.771-6.1565-6.174-6.1498-3.403.0067-6.156 2.771-6.1496 6.1738M8 12.0077a4 4 0 1 1 4.008 3.9921A3.9996 3.9996 0 0 1 8 12.0077"/></svg>
 );
-
-// Hikâye penceresi: önizleme + paylaş/indir. Açılırken link panoya kopyalanır
-// (Instagram'da link çıkartmasına yapıştırılacak). Sayfa bileşenlerinin dışında
-// tanımlı: her üst-render'da yeniden kurulup görseli tekrar çizmesin.
-function StoryShareModal({ spec, onClose, t, showToast }) {
-  const [blob, setBlob] = useState(null);
-  const [preview, setPreview] = useState(null);
-  const [failed, setFailed] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const mobile = isMobileLikeDevice();
-  useEffect(() => {
-    let alive = true, obj = null;
-    storyCardBlob(spec)
-      .then((b) => { if (!alive) return; obj = URL.createObjectURL(b); setBlob(b); setPreview(obj); })
-      .catch((e) => { console.error("Story card error:", e); if (alive) setFailed(true); });
-    return () => { alive = false; if (obj) URL.revokeObjectURL(obj); };
-  }, [spec.url, spec.title, spec.org]);
-  const go = async () => {
-    copyPlainLink(spec.url).then((r) => setCopied(r === "copied"));
-    const r = await sharePngFile(blob, spec.filename);
-    if (!r) showToast(t("story.fail"), "error");
-  };
-  return (
-    // Alt menü zIndex 999999 → pencere onun üstünde (bildirim tercihleri gibi).
-    // Önizleme yüksekliği ekrana göre: telefonda başlık + adımlar + buton sığsın.
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center p-4" style={{ zIndex: 1000000 }} onClick={onClose}>
-      <div className="bg-white rounded-2xl w-full max-w-sm p-5 overflow-y-auto" style={{ maxHeight: "calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom))" }} onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="font-bold text-ink-900 flex items-center gap-2"><InstagramGlyph className="w-5 h-5 text-brand-600" /> {t("story.title")}</h3>
-          <button onClick={onClose} aria-label={t("common.close")} className="w-8 h-8 rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-100"><X className="w-4 h-4" /></button>
-        </div>
-        <div className="mx-auto rounded-xl overflow-hidden bg-smoke flex items-center justify-center" style={{ height: "min(46dvh, 520px)", aspectRatio: "9 / 16" }}>
-          {preview ? <img src={preview} alt="" className="w-full h-full object-cover" />
-            : <span className="text-sm text-slate-500 px-4 text-center">{failed ? t("story.fail") : t("story.rendering")}</span>}
-        </div>
-        <ol className="mt-4 space-y-2 text-sm text-slate-700">
-          {[t("story.step1"), t("story.step2")].map((s, i) => (
-            <li key={i} className="flex gap-2.5">
-              <span className="w-5 h-5 flex-shrink-0 rounded-full bg-brand-600 text-white text-[11px] font-bold flex items-center justify-center">{i + 1}</span>
-              <span className={i === 1 && copied ? "text-brand-700 font-semibold" : ""}>{s}</span>
-            </li>
-          ))}
-        </ol>
-        <button data-btn="solid" disabled={!blob} onClick={go}
-          className="mt-4 w-full flex items-center justify-center gap-2 px-4 py-3 bg-brand-600 text-white rounded-xl font-bold disabled:opacity-50 transition-colors">
-          <InstagramGlyph className="w-4 h-4" /> {mobile ? t("story.share") : t("story.download")}
-        </button>
-      </div>
-    </div>
-  );
-}
 
 // ── SEO dostu URL yardımcıları ───────────────────────────
 // Türkçe karakterleri sadeleştirip güvenli slug üretir. Backend sitemap'teki
@@ -11809,7 +11628,12 @@ ${legalWearableHtml(5)}
       {showNotifPrefs && <NotifPrefsModal />}
       <LegalModal />
       <ReportModal />
-      {storySpec && <StoryShareModal spec={storySpec} onClose={() => setStorySpec(null)} t={t} showToast={showToast} />}
+      {storySpec && (
+        <React.Suspense fallback={null}>
+          <StoryStudioLazy spec={storySpec} onClose={() => setStorySpec(null)} t={t} showToast={showToast}
+            logoPaths={MUUVLINK_LOGO_PATHS} loadImage={loadImageRobust} sharePng={sharePngFile} copyLink={copyPlainLink} mobile={isMobileLikeDevice()} />
+        </React.Suspense>
+      )}
       <CookieBanner />
       {tourActive && <Tour steps={tourSteps} onFinish={finishTour} t={t} />}
       {renderToast()}
