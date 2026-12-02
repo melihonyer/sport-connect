@@ -629,16 +629,17 @@ export default function StoryShareModal({ spec, onClose, t, showToast, logoPaths
                           </span>
                           {HIDEABLE.has(sel) && (
                             <button type="button" onClick={() => togglePart(sel)} aria-pressed={!off} aria-label={`${t("story.show")}: ${label}`}
-                              className={`ml-auto inline-flex items-center gap-1.5 h-9 px-2.5 rounded-lg text-sm font-semibold ${off ? "bg-brand-600 text-white" : "bg-white text-slate-600"}`}>
-                              {off ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />} {t("story.show")}
+                              title={t("story.show")}
+                              className={`ml-auto w-10 h-10 rounded-lg flex items-center justify-center ${off ? "bg-white text-slate-400" : "bg-brand-600 text-white"}`}>
+                              {off ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                             </button>
                           )}
                         </div>
-                        <div className={`flex flex-wrap gap-2 ${off ? "opacity-40 pointer-events-none" : ""}`}>
+                        <div className={`flex flex-wrap gap-1.5 ${off ? "opacity-40 pointer-events-none" : ""}`}>
                           {COLOR_KEYS.map((k) => (
                             <button key={k} type="button" aria-label={`${label} · ${k}`} aria-pressed={colorKey(sel) === k}
                               onClick={() => setColors((c) => ({ ...c, [sel]: k }))}
-                              className={`w-8 h-8 rounded-full border ${colorKey(sel) === k ? "ring-2 ring-offset-2 ring-offset-smoke ring-brand-600 border-transparent" : "border-slate-300"}`}
+                              className={`w-7 h-7 rounded-full border ${colorKey(sel) === k ? "ring-2 ring-offset-2 ring-offset-smoke ring-brand-600 border-transparent" : "border-slate-300"}`}
                               style={{ background: STORY_COLORS[k] }} />
                           ))}
                         </div>
@@ -647,7 +648,7 @@ export default function StoryShareModal({ spec, onClose, t, showToast, logoPaths
                   })()}
                 </div>
                 {dragTarget && (
-                  <Joystick size={76} label={`${sel === "photo" ? t("story.photo") : t(PART_LABEL[sel])} · ${t("story.moveHint")}`}
+                  <Joystick size={68} label={`${sel === "photo" ? t("story.photo") : t(PART_LABEL[sel])} · ${t("story.moveHint")}`}
                     onNudge={sel === "photo" ? photoNudge : nudgers[sel]} />
                 )}
               </div>
