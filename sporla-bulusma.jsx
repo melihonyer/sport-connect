@@ -2054,6 +2054,13 @@ async function shareBadgeCard(badge, earned, dateStr, texts) {
 // ~250px Instagram'ın profil satırı / yanıt kutusu altında kalır; içerik ondan içeride.
 // Başlık önce tek satırda küçülür (en az 88px), sığmazsa en çok 3 satıra bölünür.
 // Kartın çizimi, düzenleyici ve video: StoryStudio.jsx (tembel yüklenir).
+// Android uygulamasında Hikâye düğmesi yok (2 Aralık 2026, Melih): web görünümü dosya paylaşamıyor,
+// görsel de video da telefona ulaşmıyordu. Training Agents'ta da aynı. Kabuğa yerel paylaşım eklentisi
+// gelirse açılır. E-postadaki ?hikaye=1 linki de orada pencere açmaz.
+const storyAvailable = () => {
+  try { return !(window.Capacitor?.isNativePlatform?.() && window.Capacitor.getPlatform?.() === "android"); }
+  catch (_) { return true; }
+};
 
 // Instagram glifi (lucide'de marka ikonları yok). simple-icons, CC0.
 const InstagramGlyph = ({ className = "w-4 h-4" }) => (
@@ -3587,7 +3594,7 @@ export default function Muuvlink() {
   // Tetikleyiciler: uygulama öne gelince, sekme tekrar görünür olunca,
   // ağ geri gelince ve sayfa açıkken 60 saniyede bir.
   useEffect(() => {
-    if (!storyParamRef.current) return;
+    if (!storyParamRef.current || !storyAvailable()) return;
     if (currentPage === "team-detail" && selectedTeam?.id && selectedTeam?.name) {
       storyParamRef.current = false; openTeamStory(selectedTeam);
     } else if (currentPage === "training-detail" && selectedTraining?.id && selectedTraining?.title) {
@@ -7840,14 +7847,16 @@ export default function Muuvlink() {
                   <Link className="w-4 h-4" /> {t("common.copyLink")}
                 </button>
               </HoverTip>
-              <HoverTip text={t("story.tip")} align="left">
-                <button
-                  onClick={() => openTrainingStory(selectedTraining)}
-                  className="flex items-center gap-1.5 px-3.5 py-2 bg-white/10 hover:bg-white/20 text-white rounded-xl text-sm font-semibold transition-colors"
-                >
-                  <InstagramGlyph className="w-4 h-4" /> {t("story.btn")}
-                </button>
-              </HoverTip>
+              {storyAvailable() && (
+                <HoverTip text={t("story.tip")} align="left">
+                  <button
+                    onClick={() => openTrainingStory(selectedTraining)}
+                    className="flex items-center gap-1.5 px-3.5 py-2 bg-white/10 hover:bg-white/20 text-white rounded-xl text-sm font-semibold transition-colors"
+                  >
+                    <InstagramGlyph className="w-4 h-4" /> {t("story.btn")}
+                  </button>
+                </HoverTip>
+              )}
               {/* E-postayla davet: yöneten, katılan ya da admin. Organizatör etkinliğinde ve
                   gizli takımın etkinliğinde yok (sunucu da reddeder). */}
               {user && !isOrg && (canManage || isParticipant || user.is_admin)
@@ -8837,14 +8846,16 @@ export default function Muuvlink() {
                   <Link className="w-4 h-4" /> {t("common.copyLink")}
                 </button>
               </HoverTip>
-              <HoverTip text={t("story.tip")} align="right" className="col-span-2 w-full sm:w-auto">
-                <button
-                  onClick={() => openTeamStory(selectedTeam)}
-                  className="w-full flex items-center justify-center gap-1.5 px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white rounded-xl text-sm font-semibold transition-colors"
-                >
-                  <InstagramGlyph className="w-4 h-4" /> {t("story.btn")}
-                </button>
-              </HoverTip>
+              {storyAvailable() && (
+                <HoverTip text={t("story.tip")} align="right" className="col-span-2 w-full sm:w-auto">
+                  <button
+                    onClick={() => openTeamStory(selectedTeam)}
+                    className="w-full flex items-center justify-center gap-1.5 px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white rounded-xl text-sm font-semibold transition-colors"
+                  >
+                    <InstagramGlyph className="w-4 h-4" /> {t("story.btn")}
+                  </button>
+                </HoverTip>
+              )}
             </div>
             {/* Mobilde hover ipucu yok — nedeni tek satır olarak burada duruyor. */}
             <p className="sm:hidden mt-2.5 flex items-start gap-1.5 text-xs leading-snug text-slate-500">

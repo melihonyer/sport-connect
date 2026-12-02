@@ -1095,8 +1095,10 @@ sayfa kartı kendisi açar (uygulamada `appUrlOpen` de bu parametreyi okur).
   `tailwind.config.js`'ten okunur), joystick (280 px/sn, küp eğri) + önizlemede sürükleme; takım adı ve tarih/yer gizlenebilir.
   Logo ve muuvlink.app etiketi sabit. Güvenli alan çizgisi (üst 250, alt 380, yan 60) yalnız önizlemede. Video 6 sn
   1080×1920 MP4 (mediabunny 1.59.1, WebCodecs H.264, kare kare; ~1 MB, masaüstünde ~2 sn); iki dokunuş: "Videoyu hazırla"
-  → "Videoyu paylaş/indir" (paylaşım menüsü taze dokunuş ister). Videoyu yapamayan cihazda ve Android uygulamasında
-  (dosya paylaşamıyor) video düğmesi yok. Hazır fotoğraf olarak yalnız `public/story/` (Melih). Metinler `story.*` (7 dil).
+  → "Videoyu paylaş/indir" (paylaşım menüsü taze dokunuş ister). Videoyu yapamayan cihazda video düğmesi yok.
+  **Android uygulamasında Hikâye düğmesi hiç yok** (`storyAvailable`, 2 Aralık 2026, Melih): web görünümü dosya
+  paylaşamıyor; e-postadaki `?hikaye=1` de orada pencere açmaz. Training Agents'ta da aynı. Açmak için kabuğa yerel
+  paylaşım eklentisi (Capacitor Share + Filesystem) ve Play sürümü gerekir. Hazır fotoğraf olarak yalnız `public/story/` (Melih). Metinler `story.*` (7 dil).
 - Kartı kontrol etmek: `dist`'i yerelde sunup (API canlıya salt GET ile), sayfayı
   `?hikaye=1` ile açıp önizleme görselini kaydetmek. Kod içine test kancası
   bırakılmaz.
