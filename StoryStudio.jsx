@@ -78,6 +78,16 @@ const ALIGN_ICON = { left: AlignLeft, center: AlignCenter, right: AlignRight };
 const ALIGN_LABEL = { left: "story.alignLeft", center: "story.alignCenter", right: "story.alignRight" };
 const EDGE = 84;
 const anchorX = (al) => (al === "left" ? EDGE : al === "right" ? W - EDGE : W / 2);
+// Etkinlik adı takım adını zaten söylüyorsa ("Beykoz run" / "Beykozrun") takım adı satırı tekrar gibi
+// duruyordu (2 Aralık 2026, Melih): o zaman satır baştan gizli gelir, göz düğmesiyle açılabilir.
+// Karşılaştırma büyük/küçük harf, boşluk ve noktalama farkı saymaz; takım adı etkinlik adının İÇİNDE geçiyorsa
+// gizlenir (tersi değil: "Koşu" adlı etkinlik "Koşu Kulübü İzmir" adını yutmasın).
+const plainName = (v, lang) => String(v || "").toLocaleLowerCase(lang || "tr").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]+/gu, "");
+const orgRepeatsTitle = (spec) => {
+  const a = plainName(spec.title, spec.lang), b = plainName(spec.org, spec.lang);
+  return Boolean(a && b && a.includes(b));
+};
+const defaultHidden = (spec) => new Set(orgRepeatsTitle(spec) ? ["org"] : []);
 const PART_LABEL = { kicker: "story.partKicker", title: "story.partTitle", org: "story.partOrg", info: "story.partInfo" };
 const autoColors = (dark) => (dark
   ? { kicker: "white", title: "white", org: "white", info: "white" }
@@ -334,7 +344,7 @@ export default function StoryShareModal({ spec, onClose, t, showToast, logoPaths
   const [own, setOwn] = useState(null);          // { url, img }
   const [bg, setBg] = useState("sport");          // sport | own | deep | smoke
   const [colors, setColors] = useState({});       // parça → renk anahtarı (boş = zemine göre)
-  const [hidden, setHidden] = useState(() => new Set());
+  const [hidden, setHidden] = useState(() => defaultHidden(spec));
   const [offsets, setOffsets] = useState({});
   const [align, setAlignState] = useState({});    // parça → left | center | right (boş = sol)
   const [view, setView] = useState({ x: 0, y: 0, zoom: 1 });
@@ -445,9 +455,9 @@ export default function StoryShareModal({ spec, onClose, t, showToast, logoPaths
   };
   const onUp = (e) => pointers.current.delete(e.pointerId);
 
-  const changed = Object.keys(colors).length > 0 || hidden.size > 0 || Object.values(align).some((a) => a !== "left")
+  const changed = Object.keys(colors).length > 0 || [...hidden].join() !== [...defaultHidden(spec)].join() || Object.values(align).some((a) => a !== "left")
     || Object.values(offsets).some((v) => v && (v[0] || v[1])) || view.zoom !== 1 || view.x || view.y;
-  const reset = () => { setColors({}); setAlignState({}); setHidden(new Set()); setOffsets({}); setView({ x: 0, y: 0, zoom: 1 }); setTarget("photo"); };
+  const reset = () => { setColors({}); setAlignState({}); setHidden(defaultHidden(spec)); setOffsets({}); setView({ x: 0, y: 0, zoom: 1 }); setTarget("photo"); };
 
   const pickBg = (b) => { setBg(b); setView({ x: 0, y: 0, zoom: 1 }); setTarget("photo"); };
   const pickOwn = async (f) => {
