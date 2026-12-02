@@ -172,6 +172,9 @@ export const translations = {
     shareVideo: { tr: "Videoyu paylaş", en: "Share video", de: "Video teilen" },
     downloadVideo: { tr: "Videoyu indir", en: "Download video", de: "Video herunterladen" },
     videoFail: { tr: "Video bu cihazda hazırlanamadı, görseli paylaşabilirsin", en: "The video couldn't be made on this device. You can share the image instead", de: "Das Video konnte auf diesem Gerät nicht erstellt werden. Du kannst das Bild teilen" },
+    alignLeft: { tr: "Sola hizala", en: "Align left", de: "Linksbündig" },
+    alignCenter: { tr: "Ortala", en: "Centre", de: "Zentriert" },
+    alignRight: { tr: "Sağa hizala", en: "Align right", de: "Rechtsbündig" },
   },
 
   // ── PAYLAŞ / DAVET İPUÇLARI (hover) ──────────────────────

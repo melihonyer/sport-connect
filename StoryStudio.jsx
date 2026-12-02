@@ -9,7 +9,7 @@
 // "Videoyu hazırla"ya basılınca yüklenir. Videoyu yapamayan cihazda (eski Safari, Android uygulaması)
 // video düğmesi görünmez.
 import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
-import { X, Eye, EyeOff, RotateCcw, Video, Share2, Download, ImagePlus, Loader2 } from "lucide-react";
+import { X, Eye, EyeOff, RotateCcw, AlignLeft, AlignCenter, AlignRight, Video, Share2, Download, ImagePlus, Loader2 } from "lucide-react";
 import tw from "./tailwind.config.js";
 
 export const STORY_W = 1080, STORY_H = 1920;
@@ -71,6 +71,13 @@ const storyBgFor = (sport) => STORY_BG_BY_SPORT[sport] || "diger";
 // Düzenlenebilen parçalar. Logo ve alttaki muuvlink.app etiketi sabit.
 const PARTS = ["kicker", "title", "org", "info"];
 const HIDEABLE = new Set(["org", "info"]);
+// Hiza (2 Aralık 2026, Melih): içerik varsayılan SOLA dayalı, her parça için ayrı seçilir. Logo sabit (ortada).
+// Kenar boşluğu güvenli alanın (yan 60) içinde.
+const ALIGNS = ["left", "center", "right"];
+const ALIGN_ICON = { left: AlignLeft, center: AlignCenter, right: AlignRight };
+const ALIGN_LABEL = { left: "story.alignLeft", center: "story.alignCenter", right: "story.alignRight" };
+const EDGE = 84;
+const anchorX = (al) => (al === "left" ? EDGE : al === "right" ? W - EDGE : W / 2);
 const PART_LABEL = { kicker: "story.partKicker", title: "story.partTitle", org: "story.partOrg", info: "story.partInfo" };
 const autoColors = (dark) => (dark
   ? { kicker: "white", title: "white", org: "white", info: "white" }
@@ -153,14 +160,17 @@ export function drawStory(x, s, t) {
     x.restore();
   }
 
-  x.textAlign = "center"; x.textBaseline = "alphabetic";
+  x.textBaseline = "alphabetic";
+  const alignOf = (p) => (s.align && s.align[p]) || "left";
+  const setAlign = (p) => { x.textAlign = alignOf(p); return anchorX(alignOf(p)); };
 
   // Üst satır, harf aralıklı (letterSpacing son harfe de boşluk ekler → yarısı kadar kaydır).
   let y = wordTop + LH + 80;
   const kickerY = y;
   part("kicker", 0.25, 0.85, () => {
     x.fillStyle = s.colors.kicker; x.font = `800 38px ${FONT}`; spaced("10px");
-    x.fillText(s.kicker, W / 2 + 5, kickerY, MAXW);
+    const ax = setAlign("kicker"), al = alignOf("kicker");
+    x.fillText(s.kicker, ax + (al === "center" ? 5 : al === "right" ? 10 : 0), kickerY, MAXW);
     spaced("0px");
   });
 
@@ -192,7 +202,8 @@ export function drawStory(x, s, t) {
   const titleY = y, titleSize = size;
   part("title", 0.5, 1.3, () => {
     spaced("-2px"); setSize(titleSize); x.fillStyle = s.colors.title;
-    rows.forEach((r, i) => x.fillText(r, W / 2, titleY + i * titleSize * 1.02, MAXW));
+    const ax = setAlign("title");
+    rows.forEach((r, i) => x.fillText(r, ax, titleY + i * titleSize * 1.02, MAXW));
     spaced("0px");
   });
   y += (rows.length - 1) * size * 1.02 + size * 0.2 + 40;
@@ -211,7 +222,8 @@ export function drawStory(x, s, t) {
     const orgY = y, orgSize = os;
     part("org", 0.9, 1.5, () => {
       x.fillStyle = s.colors.org; x.font = `700 ${orgSize}px ${FONT}`;
-      shown.forEach((r, i) => x.fillText(r, W / 2, orgY + orgSize * 0.9 + i * orgSize * 1.15, MAXW));
+      const ax = setAlign("org");
+      shown.forEach((r, i) => x.fillText(r, ax, orgY + orgSize * 0.9 + i * orgSize * 1.15, MAXW));
     });
     y += os * 0.9 + (shown.length - 1) * os * 1.15 + 44;
   }
@@ -221,12 +233,15 @@ export function drawStory(x, s, t) {
   const lines = (s.lines || []).filter(Boolean);
   part("info", 1.3, 1.9, () => {
     const bw = 120 * (0.15 + 0.85 * span(t, 1.3, 1.9, easeInOut));
-    x.fillStyle = STORY_COLORS.yellow; roundRectPath(x, W / 2 - bw / 2, infoY, bw, 10, 5); x.fill();
+    const ial = alignOf("info"), ax = anchorX(ial);
+    const bx = ial === "left" ? ax : ial === "right" ? ax - bw : ax - bw / 2;
+    x.fillStyle = STORY_COLORS.yellow; roundRectPath(x, bx, infoY, bw, 10, 5); x.fill();
+    x.textAlign = ial;
     x.fillStyle = s.colors.info; x.font = `700 38px ${FONT}`;
     const base = x.globalAlpha;
     lines.forEach((l, i) => {
       x.globalAlpha = base * span(t, 1.7 + i * 0.12, 2.3 + i * 0.12);
-      x.fillText(l, W / 2, infoY + 10 + 74 + i * 52, MAXW);
+      x.fillText(l, ax, infoY + 10 + 74 + i * 52, MAXW);
     });
     x.globalAlpha = base;
   });
@@ -235,7 +250,7 @@ export function drawStory(x, s, t) {
   const up = span(t, 2.3, 2.9);
   if (up > 0) {
     x.save(); x.globalAlpha = up;
-    x.font = `700 32px ${FONT}`; spaced("1px");
+    x.textAlign = "center"; x.font = `700 32px ${FONT}`; spaced("1px");
     const uw = x.measureText("muuvlink.app").width + 56, uy = H - 350 + (1 - up) * 24;
     x.fillStyle = "rgba(255,255,255,0.88)"; roundRectPath(x, (W - uw) / 2, uy, uw, 64, 32); x.fill();
     x.fillStyle = STORY_COLORS.deep; x.fillText("muuvlink.app", W / 2 + 0.5, uy + 43);
@@ -321,6 +336,7 @@ export default function StoryShareModal({ spec, onClose, t, showToast, logoPaths
   const [colors, setColors] = useState({});       // parça → renk anahtarı (boş = zemine göre)
   const [hidden, setHidden] = useState(() => new Set());
   const [offsets, setOffsets] = useState({});
+  const [align, setAlignState] = useState({});    // parça → left | center | right (boş = sol)
   const [view, setView] = useState({ x: 0, y: 0, zoom: 1 });
   const [target, setTarget] = useState("photo");
   const [showSafe, setShowSafe] = useState(true);
@@ -361,8 +377,8 @@ export default function StoryShareModal({ spec, onClose, t, showToast, logoPaths
     photo, tint: bg === "own", view, mark, logoPaths: paths,
     logoColor: dark ? STORY_COLORS.white : STORY_COLORS.deep,
     colors: Object.fromEntries(PARTS.map((p) => [p, STORY_COLORS[colors[p] || auto[p]]])),
-    hidden, offsets,
-  } : null), [ready, spec, bg, photo, view, mark, paths, dark, colors, hidden, offsets]); // eslint-disable-line react-hooks/exhaustive-deps
+    hidden, offsets, align,
+  } : null), [ready, spec, bg, photo, view, mark, paths, dark, colors, hidden, offsets, align]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Önizleme: aynı çizim, küçültülmüş; güvenli alan yalnız burada.
   useEffect(() => {
@@ -429,9 +445,9 @@ export default function StoryShareModal({ spec, onClose, t, showToast, logoPaths
   };
   const onUp = (e) => pointers.current.delete(e.pointerId);
 
-  const changed = Object.keys(colors).length > 0 || hidden.size > 0
+  const changed = Object.keys(colors).length > 0 || hidden.size > 0 || Object.values(align).some((a) => a !== "left")
     || Object.values(offsets).some((v) => v && (v[0] || v[1])) || view.zoom !== 1 || view.x || view.y;
-  const reset = () => { setColors({}); setHidden(new Set()); setOffsets({}); setView({ x: 0, y: 0, zoom: 1 }); setTarget("photo"); };
+  const reset = () => { setColors({}); setAlignState({}); setHidden(new Set()); setOffsets({}); setView({ x: 0, y: 0, zoom: 1 }); setTarget("photo"); };
 
   const pickBg = (b) => { setBg(b); setView({ x: 0, y: 0, zoom: 1 }); setTarget("photo"); };
   const pickOwn = async (f) => {
@@ -558,6 +574,19 @@ export default function StoryShareModal({ spec, onClose, t, showToast, logoPaths
                               {off ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                             </button>
                           )}
+                          <span className={`ml-auto flex items-center ${off ? "opacity-40 pointer-events-none" : ""}`}>
+                            {ALIGNS.map((a) => {
+                              const Icon = ALIGN_ICON[a];
+                              const on = (align[p] || "left") === a;
+                              return (
+                                <button key={a} type="button" aria-label={`${label} · ${t(ALIGN_LABEL[a])}`} aria-pressed={on}
+                                  onClick={() => { setTarget(p); setAlignState((v) => ({ ...v, [p]: a })); }}
+                                  className={`w-9 h-9 -my-2 rounded-lg flex items-center justify-center ${on ? "text-brand-600 bg-brand-100" : "text-slate-400 hover:bg-slate-100"}`}>
+                                  <Icon className="w-4 h-4" />
+                                </button>
+                              );
+                            })}
+                          </span>
                         </div>
                         <div className={`mt-1.5 flex flex-wrap gap-1.5 ${off ? "opacity-40 pointer-events-none" : ""}`}>
                           {COLOR_KEYS.map((k) => (

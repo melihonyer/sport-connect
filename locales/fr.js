@@ -140,6 +140,9 @@ export default {
     shareVideo: "Partager la vidéo",
     downloadVideo: "Télécharger la vidéo",
     videoFail: "La vidéo n'a pas pu être créée sur cet appareil. Tu peux partager l'image",
+    alignLeft: "Aligner à gauche",
+    alignCenter: "Centrer",
+    alignRight: "Aligner à droite",
   },
   tips: {
     shareTeam: "Partage ton équipe et invite tout le monde. Plus ton équipe est grande, plus tes événements touchent de monde.",

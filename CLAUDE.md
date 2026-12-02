@@ -1093,7 +1093,8 @@ sayfa kartı kendisi açar (uygulamada `appUrlOpen` de bu parametreyi okur).
   (varsayılan) · kendi fotoğrafın (telefonda kalır, sunucuya GİTMEZ; üstüne düz %28 karartma) · düz Deep Teal / White Smoke.
   Fotoğraf iki parmakla büyür, sürüklenir. Üst satır, başlık, takım adı, tarih ve yer: parça başına renk (kurumsal palet,
   `tailwind.config.js`'ten okunur), joystick (280 px/sn, küp eğri) + önizlemede sürükleme; takım adı ve tarih/yer gizlenebilir.
-  Logo ve muuvlink.app etiketi sabit. Güvenli alan çizgisi (üst 250, alt 380, yan 60) yalnız önizlemede. Video 6 sn
+  Logo ve muuvlink.app etiketi sabit (ortada). **Hiza parça başına seçilir (sol · orta · sağ), varsayılan SOL** (Melih);
+  kenar boşluğu 84 px (güvenli alanın içinde). Güvenli alan çizgisi (üst 250, alt 380, yan 60) yalnız önizlemede. Video 6 sn
   1080×1920 MP4 (mediabunny 1.59.1, WebCodecs H.264, kare kare; ~1 MB, masaüstünde ~2 sn); iki dokunuş: "Videoyu hazırla"
   → "Videoyu paylaş/indir" (paylaşım menüsü taze dokunuş ister). Videoyu yapamayan cihazda video düğmesi yok.
   **Android uygulamasında Hikâye düğmesi hiç yok** (`storyAvailable`, 2 Aralık 2026, Melih): web görünümü dosya
