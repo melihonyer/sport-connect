@@ -1118,6 +1118,8 @@ denendiği bilinmiyordu (sıfırlama bağlantısı Melih'in onayıyla geçersiz 
 model · uygulama/tarayıcı). Hesap bulunduysa `user_id`; **yazılan e-posta SAKLANMAZ**. 90 gün sonra silinir (günlük iş).
 Admin › Kayıtlar "Giriş güvenliği" süzgeci (`AUTH_EVENTS`, `logDetail`). Threshold'a gitmez. E-posta eşleşmesi giriş/kayıt/
 sıfırlama/davette büyük-küçük harf ve boşluktan bağımsız (24 Kasım 2026, Erdal Caner'in sıfırlama maili gitmiyordu).
+**Şifre sıfırlamada hesap yoksa açıkça söylenir** (3 Aralık 2026, Melih): 404 `code: no_account` → "Bu e-postaya ait bir hesap
+bulunmamaktadır." + "Kayıt Ol" düğmesi (yazılan e-posta kayıt formunda kalır). Giriş penceresi bilerek değişmedi.
 
 ## Süresi dolmuş oturum
 

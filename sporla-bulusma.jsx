@@ -609,6 +609,7 @@ const AuthModal = ({ authMode, setAuthMode, onClose, handleLogin, handleRegister
   }, [langOpen]);
   const [error, setError]         = useState("");
   const [success, setSuccess]     = useState("");
+  const [noAccount, setNoAccount] = useState(false); // şifre sıfırlama: bu e-postayla hesap yok
   const [loading, setLoading]     = useState(false);
   const [kvkkChecked, setKvkk]    = useState(false);
   const nameRef  = useRef();
@@ -616,11 +617,11 @@ const AuthModal = ({ authMode, setAuthMode, onClose, handleLogin, handleRegister
   const passRef  = useRef();
 
   // authMode değişince error/success/kvkk temizle
-  useEffect(() => { setError(""); setSuccess(""); setKvkk(false); }, [authMode]);
+  useEffect(() => { setError(""); setSuccess(""); setNoAccount(false); setKvkk(false); }, [authMode]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setError(""); setSuccess("");
+    setError(""); setSuccess(""); setNoAccount(false);
     setLoading(true);
     const email = emailRef.current?.value || "";
     const password = passRef.current?.value || "";
@@ -646,6 +647,7 @@ const AuthModal = ({ authMode, setAuthMode, onClose, handleLogin, handleRegister
         } else {
           const d = await res.json();
           setError(d.error || t("common.error"));
+          setNoAccount(d.code === "no_account");
         }
       } catch {
         setError(t("common.networkError"));
@@ -721,6 +723,13 @@ const AuthModal = ({ authMode, setAuthMode, onClose, handleLogin, handleRegister
             <div className="mb-4 px-4 py-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-sm flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" /><span>{error}</span>
             </div>
+          )}
+          {/* Yazılan e-posta kayıt formunda kalır */}
+          {noAccount && (
+            <button type="button" onClick={() => setAuthMode("register")}
+              className="w-full h-12 mb-4 rounded-xl border border-brand-600 bg-white text-brand-600 text-sm font-semibold">
+              {t("auth.registerBtn")}
+            </button>
           )}
           {success && (
             <div className="mb-4 px-4 py-3 bg-brand-50 border border-brand-200 rounded-xl text-brand-700 text-sm flex items-start gap-2">

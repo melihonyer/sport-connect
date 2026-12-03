@@ -3334,6 +3334,8 @@ function rejectIfObjectionable(req, res, field, ...texts) {
 }
 
 const SERVER_MSG = {
+  // Şifre sıfırlama: hesap yok (3 Aralık 2026)
+  'Bu e-postaya ait bir hesap bulunmamaktadır.': { en: 'There is no account with this email address.', de: 'Zu dieser E-Mail-Adresse gibt es kein Konto.', el: 'Δεν υπάρχει λογαριασμός με αυτό το email.', es: 'No existe ninguna cuenta con este correo.', fr: "Aucun compte n'est associé à cette adresse e-mail.", it: 'Non esiste alcun account con questa email.' },
   // Etkinlik daveti (21 Ekim 2026)
   "Organizatör etkinliklerine davet gönderilemez; etkinliği paylaşabilirsin.": {"en": "Invitations can't be sent for organizer events; you can share the event instead.", "de": "Für Veranstalter-Events können keine Einladungen gesendet werden; du kannst das Event teilen.", "el": "Δεν μπορείς να στείλεις πρόσκληση σε εκδηλώσεις διοργανωτών· μπορείς να κοινοποιήσεις την εκδήλωση.", "es": "No se pueden enviar invitaciones a eventos de organizadores; puedes compartir el evento.", "fr": "On ne peut pas envoyer d'invitation pour un événement d'organisateur ; tu peux partager l'événement.", "it": "Non puoi inviare inviti per gli eventi degli organizzatori; puoi condividere l'evento."},
   "Bu etkinlik gizli bir takıma ait. Davet etmek için kişiyi önce takıma davet et.": {"en": "This event belongs to a private team. To invite someone, invite them to the team first.", "de": "Dieses Event gehört zu einem privaten Team. Lade die Person zuerst in das Team ein.", "el": "Αυτή η εκδήλωση ανήκει σε ιδιωτική ομάδα. Για να προσκαλέσεις κάποιον, προσκάλεσέ τον πρώτα στην ομάδα.", "es": "Este evento pertenece a un equipo privado. Para invitar a alguien, invítalo primero al equipo.", "fr": "Cet événement appartient à une équipe privée. Pour inviter quelqu'un, invite-le d'abord dans l'équipe.", "it": "Questo evento appartiene a una squadra privata. Per invitare qualcuno, invitalo prima nella squadra."},
@@ -11918,10 +11920,11 @@ app.post('/api/auth/forgot-password', authLimiter, async (req, res) => {
     // Büyük/küçük harf ve kenar boşluğu fark etmez (24 Kasım 2026: telefon klavyesi ilk harfi büyük
     // yazınca hesap bulunmuyor, mail hiç gitmiyordu). Mail kayıtlı adrese gider, yazılana değil.
     const result = await pool.query('SELECT id, name, email FROM users WHERE lower(email) = lower(trim($1))', [String(email)]);
-    // Güvenlik: kullanıcı bulunsun ya da bulunmasın aynı yanıtı dön
+    // Hesap yoksa açıkça söylenir, site "Kayıt Ol" gösterir (3 Aralık 2026, Melih): "gönderildi"
+    // denince kişi hiç gelmeyecek e-postayı bekliyordu. Kayıt formu da kayıtlı adresi zaten söylüyor.
     if (result.rows.length === 0) {
       logAuthEvent(req, 'password_reset_request', null, 'no_account');
-      return res.json({ message: 'E-posta gönderildi.' });
+      return res.status(404).json({ error: 'Bu e-postaya ait bir hesap bulunmamaktadır.', code: 'no_account' });
     }
 
     const user = result.rows[0];
