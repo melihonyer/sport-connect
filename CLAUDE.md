@@ -1062,7 +1062,8 @@ bildirimi" seçimi, gün seçimi ortak.
 
 Takım ve etkinlik sayfasında "Hikâye" butonu (sporla-bulusma.jsx `StoryShareModal`,
 `storyCardBlob`). Kart 1080×1920, Canvas 2D ile tarayıcıda çizilir; mobilde paylaş,
-masaüstünde indir. Açılırken link panoya kopyalanır (Instagram link çıkartması için).
+masaüstünde indir. Link, paylaş/indir'e ya da "Linki Kopyala" düğmesine basınca panoya
+kopyalanır; "kopyalandı" yalnız gerçekten kopyalanınca yazar (3 Aralık 2026: yazı sabitti, pano boştu).
 E-postadaki "Instagram hikâyesi hazırla" butonu detay adresine `?hikaye=1` ekler,
 sayfa kartı kendisi açar (uygulamada `appUrlOpen` de bu parametreyi okur).
 

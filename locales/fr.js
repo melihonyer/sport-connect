@@ -117,7 +117,7 @@ export default {
     download: "Télécharger l'image",
     rendering: "Préparation de l'image…",
     step1: "Ajoute l'image à ta story",
-    step2: "Ajoute un sticker lien et colle — le lien est déjà copié",
+    step2: "Ajoute un sticker lien et colle le lien",
     fail: "Impossible de créer l'image.",
     bg: "Fond",
     bgSport: "Photo du sport",

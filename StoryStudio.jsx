@@ -9,7 +9,7 @@
 // "Videoyu hazırla"ya basılınca yüklenir. Videoyu yapamayan cihazda (eski Safari, Android uygulaması)
 // video düğmesi görünmez.
 import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
-import { X, Eye, EyeOff, RotateCcw, AlignLeft, AlignCenter, AlignRight, Video, Share2, Download, ImagePlus, Loader2 } from "lucide-react";
+import { X, Eye, EyeOff, RotateCcw, AlignLeft, AlignCenter, AlignRight, Video, Share2, Download, ImagePlus, Loader2, Link2, Check } from "lucide-react";
 import tw from "./tailwind.config.js";
 
 export const STORY_W = 1080, STORY_H = 1920;
@@ -351,6 +351,19 @@ function decodeImage(src) {
 const capture = (e) => { try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) { /* bazı web görünümleri reddeder */ } };
 
 // Hikâye penceresi. Yardımcılar ana dosyadan gelir (döngüsel import olmasın).
+// Anında biten kopyalama: hemen ardından paylaşım menüsü açılıyor, eşzamansız yazma ona kalmasın.
+function copyNow(text) {
+  const ta = document.createElement("textarea");
+  ta.value = text; ta.readOnly = true;
+  ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;font-size:16px";
+  const back = document.activeElement;
+  document.body.appendChild(ta);
+  try {
+    ta.focus({ preventScroll: true }); ta.select(); ta.setSelectionRange(0, text.length);
+    return document.execCommand("copy");
+  } catch (_) { return false; } finally { ta.remove(); back?.focus?.({ preventScroll: true }); }
+}
+
 export default function StoryShareModal({ spec, onClose, t, showToast, logoPaths, loadImage, sharePng, copyLink, mobile }) {
   const previewRef = useRef(null);
   const fileRef = useRef(null);
@@ -503,7 +516,17 @@ export default function StoryShareModal({ spec, onClose, t, showToast, logoPaths
   const togglePart = (p) => setHidden((h) => { const n = new Set(h); if (n.has(p)) n.delete(p); else n.add(p); return n; });
 
   const base = String(spec.filename || "muuvlink.png").replace(/\.png$/i, "");
-  const copy = () => copyLink(spec.url).then((r) => setCopied(r === "copied"));
+  // Başka uygulamadan dönünce pano değişmiş olabilir: "kopyalandı" kalmasın, tekrar kopyalanabilsin.
+  useEffect(() => {
+    const back = () => { if (document.visibilityState === "visible") setCopied(false); };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, []);
+  const copy = async () => {
+    const ok = copyNow(spec.url) || (await copyLink(spec.url)) === "copied";
+    setCopied(ok);
+    return ok;
+  };
   const shareStill = async () => {
     if (!still) return;
     copy();
@@ -669,10 +692,15 @@ export default function StoryShareModal({ spec, onClose, t, showToast, logoPaths
               {[t("story.step1"), t("story.step2")].map((s, i) => (
                 <li key={i} className="flex gap-2.5">
                   <span className="w-5 h-5 flex-shrink-0 rounded-full bg-brand-600 text-white text-[11px] font-bold flex items-center justify-center">{i + 1}</span>
-                  <span className={i === 1 && copied ? "text-brand-700 font-semibold" : ""}>{s}</span>
+                  <span>{s}</span>
                 </li>
               ))}
             </ol>
+            {/* "Kopyalandı" yalnız gerçekten kopyalanınca yazar; görselden sonra dönüp tekrar kopyalanabilir. */}
+            <button type="button" onClick={copy} aria-live="polite"
+              className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-white text-brand-600 border border-brand-600 rounded-xl font-bold">
+              {copied ? <><Check className="w-4 h-4" /> {t("toast.linkCopied")}</> : <><Link2 className="w-4 h-4" /> {t("common.copyLink")}</>}
+            </button>
 
             <div className="space-y-2">
               <button data-btn="solid" disabled={!still} onClick={shareStill}

@@ -117,7 +117,7 @@ export default {
     download: "Descargar imagen",
     rendering: "Preparando la imagen…",
     step1: "Añade la imagen a tu historia",
-    step2: "Añade un sticker de enlace y pega — el enlace ya está copiado",
+    step2: "Añade un sticker de enlace y pega el enlace",
     fail: "No se pudo crear la imagen.",
     bg: "Fondo",
     bgSport: "Foto del deporte",
