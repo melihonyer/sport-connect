@@ -86,70 +86,168 @@ export const BADGE_GLYPHS = {
   "sport:Diğer": {"type":"fill","color":"#114956","d":"M440-200q-101 0-170.5-69.5T200-440q0-11 1-23t3-21q-5 2-12 3t-12 1q-44 0-72-28t-28-72q0-44 28-72t72-28q31 0 57 18.5t37 46.5q31-28 74.5-46.5T441-680h409q13 0 21.5 8.5T880-650v60q0 13-8.5 21.5T850-560H680v120q0 101-69.5 170.5T440-200ZM180-540q18 0 29-11t11-29q0-18-11-29t-29-11q-18 0-29 11t-11 29q0 18 11 29t29 11Zm260 240q60 0 100-40t40-100q0-60-40-100t-100-40q-60 0-100 40t-40 100q0 60 40 100t100 40Zm0-60q33 0 56.5-23.5T520-440q0-33-23.5-56.5T440-520q-33 0-56.5 23.5T360-440q0 33 23.5 56.5T440-360Zm0-80Z"},
 };
 
-export const BADGE_TIERS = {
-  1: { frame: [["0", "#00a499"], [".45", "#8fded6"], [".56", "#1b8d92"], ["1", "#114956"]], ink: "#0e6f77", ribbon: [["0", "#114956"], ["1", "#1b7f86"]], fold: "#0a2f37" },
-  2: { frame: [["0", "#7b2fd0"], [".5", "#4f63c9"], ["1", "#3fb0b0"]], ink: "#5a4fc8", ribbon: [["0", "#6a32cf"], ["1", "#3fb0b0"]], fold: "#3b1d77" },
-  3: { frame: [["0", "#e3bf74"], [".38", "#f6ecd6"], [".62", "#b8873d"], ["1", "#e2b466"]], ink: "#9a6a2c", ribbon: [["0", "#c99a4b"], [".5", "#ecd3a0"], ["1", "#b07c34"]], fold: "#7a5220" },
-  special: { frame: [["0", "#7b2fd0"], [".5", "#4f63c9"], ["1", "#3fb0b0"]], ink: "#5a4fc8", ribbon: [["0", "#3d3f6e"], ["1", "#3fa6b0"]], fold: "#22243f" },
+// ── Çizim (5 Aralık 2026, Melih onayladı; 2. tur). Degrade YOK: düz renkler, beyaz kesim kenarı, düz gölge
+// (çıkartma gibi). Her aile kendi silüeti + renk dünyası + küçük sahne + büyük ikon (FAM); branşlar kurdeleli
+// madalya, zemin o sporun sahnesi (SPORT_SCENE). Seviye çerçeve renginden: bronz / gümüş / altın (altında
+// arkada ışın); altta eşik sayısı. Tek seferlik: Deep Teal çerçeve + sarı yıldız hapı. Yeni aile → FAM'a da eklenir.
+const C = 120, CY = 116; // merkez
+const P = (pts) => "M" + pts.map((p) => p.map((v) => v.toFixed(1)).join(" ")).join(" L") + " Z";
+const poly = (n, r, rot = -90, cx = C, cy = CY) =>
+  Array.from({ length: n }, (_, i) => { const a = ((rot + (360 / n) * i) * Math.PI) / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; });
+
+// ── Silüetler: k = içe kayma ──
+const SHAPES = {
+  circle: (k) => { const r = 94 - k; return `M${C - r} ${CY} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0 Z`; },
+  hex: (k) => P(poly(6, 100 - k * 1.12, -90)),
+  oct: (k) => P(poly(8, 99 - k * 1.08, -67.5)),
+  shield: (k) => `M${C} ${20 + k} L${206 - k} ${44 + k * 0.7} L${206 - k} ${118} Q${206 - k} ${180 - k * 0.3} ${C} ${216 - k * 1.2} Q${34 + k} ${180 - k * 0.3} ${34 + k} 118 L${34 + k} ${44 + k * 0.7} Z`,
+  tile: (k) => { const s = 88 - k, r = 30 - k * 0.6; return `M${C - s + r} ${CY - s} H${C + s - r} Q${C + s} ${CY - s} ${C + s} ${CY - s + r} V${CY + s - r} Q${C + s} ${CY + s} ${C + s - r} ${CY + s} H${C - s + r} Q${C - s} ${CY + s} ${C - s} ${CY + s - r} V${CY - s + r} Q${C - s} ${CY - s} ${C - s + r} ${CY - s} Z`; },
+  arch: (k) => { const w = 84 - k, top = 24 + k, bot = 208 - k; return `M${C - w} ${bot - 18} V${top + w} A${w} ${w} 0 0 1 ${C + w} ${top + w} V${bot - 18} Q${C + w} ${bot} ${C + w - 18} ${bot} H${C - w + 18} Q${C - w} ${bot} ${C - w} ${bot - 18} Z`; },
+  house: (k) => `M${C} ${18 + k * 1.3} L${210 - k} ${92 + k * 0.3} V${200 - k} Q${210 - k} ${212 - k} ${198 - k} ${212 - k} H${42 + k} Q${30 + k} ${212 - k} ${30 + k} ${200 - k} V${92 + k * 0.3} Z`,
+  burst: (k) => P(Array.from({ length: 28 }, (_, i) => { const r = (i % 2 ? 86 : 100) - k; const a = ((-90 + (360 / 28) * i) * Math.PI) / 180; return [C + r * Math.cos(a), CY + r * Math.sin(a)]; })),
+  diamond: (k) => { const r = 104 - k * 1.35, q = 16; return `M${C} ${CY - r + q} Q${C} ${CY - r} ${C + q * 0.7} ${CY - r + q * 0.7} L${C + r - q * 0.7} ${CY - q * 0.7} Q${C + r} ${CY} ${C + r - q * 0.7} ${CY + q * 0.7} L${C + q * 0.7} ${CY + r - q * 0.7} Q${C} ${CY + r} ${C - q * 0.7} ${CY + r - q * 0.7} L${C - r + q * 0.7} ${CY + q * 0.7} Q${C - r} ${CY} ${C - r + q * 0.7} ${CY - q * 0.7} L${C - q * 0.7} ${CY - r + q * 0.7} Q${C} ${CY - r} ${C} ${CY - r + q} Z`; },
+  bubble: (k) => { const r = 86 - k; return `M${C + r} ${CY - 6} A${r} ${r} 0 1 0 ${C - r * 0.62} ${CY - 6 + r * 0.78} L${C - r * 0.86 + k * 0.4} ${CY + r + 14 - k * 1.2} L${C - r * 0.18} ${CY - 6 + r * 0.98} A${r} ${r} 0 0 0 ${C + r} ${CY - 6} Z`; },
+  pennant: (k) => `M${40 + k} ${22 + k} H${200 - k} V${206 - k * 1.3} L${C} ${172 - k * 0.2} L${40 + k} ${206 - k * 1.3} Z`,
+  star: (k) => P(Array.from({ length: 10 }, (_, i) => { const r = (i % 2 ? 58 : 106) - k * (i % 2 ? 0.7 : 1.5); const a = ((-90 + 36 * i) * Math.PI) / 180; return [C + r * Math.cos(a), CY + 8 + r * Math.sin(a)]; })),
+  ticket: (k) => { const x0 = 30 + k, x1 = 210 - k, y0 = 40 + k, y1 = 192 - k, n = 16 - k * 0.4; return `M${x0 + 12} ${y0} H${x1 - 12} Q${x1} ${y0} ${x1} ${y0 + 12} V${CY - n} A${n} ${n} 0 0 0 ${x1} ${CY + n} V${y1 - 12} Q${x1} ${y1} ${x1 - 12} ${y1} H${x0 + 12} Q${x0} ${y1} ${x0} ${y1 - 12} V${CY + n} A${n} ${n} 0 0 0 ${x0} ${CY - n} V${y0 + 12} Q${x0} ${y0} ${x0 + 12} ${y0} Z`; },
+  scallop: (k) => { const n = 16, R = 90 - k, b = 8; let d = ""; for (let i = 0; i < n; i++) { const a0 = (2 * Math.PI * i) / n, a1 = (2 * Math.PI * (i + 1)) / n, am = (a0 + a1) / 2; const p0 = [C + R * Math.cos(a0), CY + R * Math.sin(a0)], p1 = [C + R * Math.cos(a1), CY + R * Math.sin(a1)], pm = [C + (R + b * 2) * Math.cos(am), CY + (R + b * 2) * Math.sin(am)]; d += (i ? " Q" : `M${p0[0].toFixed(1)} ${p0[1].toFixed(1)} Q`) + `${pm[0].toFixed(1)} ${pm[1].toFixed(1)} ${p1[0].toFixed(1)} ${p1[1].toFixed(1)}`; } return d + " Z"; },
+  card: (k) => { const x0 = 46 + k, x1 = 194 - k, y0 = 18 + k, y1 = 214 - k, r = 22 - k * 0.5; return `M${x0 + r} ${y0} H${x1 - r} Q${x1} ${y0} ${x1} ${y0 + r} V${y1 - r} Q${x1} ${y1} ${x1 - r} ${y1} H${x0 + r} Q${x0} ${y1} ${x0} ${y1 - r} V${y0 + r} Q${x0} ${y0} ${x0 + r} ${y0} Z`; },
+  dome: (k) => { const r = 100 - k; return `M${C - r} ${158 - k * 0.2} A${r} ${r} 0 0 1 ${C + r} ${158 - k * 0.2} V${186 - k} Q${C + r} ${204 - k} ${C + r - 18} ${204 - k} H${C - r + 18} Q${C - r} ${204 - k} ${C - r} ${186 - k} Z`; },
+  stadium: (k) => { const rx = 104 - k, ry = 84 - k; return `M${C - rx} ${CY} a${rx} ${ry} 0 1 0 ${2 * rx} 0 a${rx} ${ry} 0 1 0 ${-2 * rx} 0 Z`; },
+  medal: (k) => { const r = 82 - k; return `M${C - r} ${CY + 18} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0 Z`; },
 };
 
-const GOLD = [["0", "#e3bf74"], [".45", "#f6ecd6"], [".7", "#b8873d"], ["1", "#d9ab5c"]];
+// ── Sahne parçaları ──
+const rect = (x, y, w, h, f, extra = "") => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" ${extra}/>`;
+const circ = (cx, cy, r, f, extra = "") => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${f}" ${extra}/>`;
+const hills = (y, amp, f, ph = 0) => { let d = `M0 ${y}`; for (let x = 0; x <= 240; x += 20) d += ` L${x} ${(y - amp * Math.sin((x / 240) * Math.PI * 2 + ph)).toFixed(1)}`; return `<path d="${d} L240 240 L0 240 Z" fill="${f}"/>`; };
+const waves = (y, f, a = 5, n = 6) => { let d = `M0 ${y}`; const w = 240 / n; for (let i = 0; i < n; i++) d += ` q${w / 4} ${-a} ${w / 2} 0 t${w / 2} 0`; return `<path d="${d} V240 H0 Z" fill="${f}"/>`; };
+const rays = (cx, cy, f, n = 16, op = 0.18) => Array.from({ length: n }, (_, i) => { const a = (360 / n) * i; return `<path d="M${cx} ${cy} L${cx + 200 * Math.cos(((a - 4) * Math.PI) / 180)} ${cy + 200 * Math.sin(((a - 4) * Math.PI) / 180)} L${cx + 200 * Math.cos(((a + 4) * Math.PI) / 180)} ${cy + 200 * Math.sin(((a + 4) * Math.PI) / 180)} Z" fill="${f}" opacity="${op}"/>`; }).join("");
+const dots = (f, seed = 1, n = 14, r = 2) => { let s = seed; const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280; return Array.from({ length: n }, () => circ((rnd() * 220 + 10).toFixed(0), (rnd() * 120 + 10).toFixed(0), (r * (0.5 + rnd())).toFixed(1), f, `opacity="${(0.4 + rnd() * 0.6).toFixed(2)}"`)).join(""); };
+const mountains = (base, f1, f2, snow) =>
+  `<path d="M-10 ${base} L60 ${base - 70} L95 ${base - 40} L140 ${base - 96} L200 ${base - 30} L250 ${base - 60} L250 240 L-10 240 Z" fill="${f1}"/>` +
+  (snow ? `<path d="M140 ${base - 96} L124 ${base - 74} L134 ${base - 78} L142 ${base - 70} L150 ${base - 80} L158 ${base - 74} Z" fill="${snow}"/><path d="M60 ${base - 70} L48 ${base - 53} L58 ${base - 56} L66 ${base - 50} Z" fill="${snow}"/>` : "") +
+  `<path d="M-10 ${base + 20} L40 ${base - 20} L90 ${base + 6} L150 ${base - 34} L250 ${base + 14} L250 240 L-10 240 Z" fill="${f2}"/>`;
+const lanes = (y, f, line, n = 4) => rect(0, y, 240, 240 - y, f) + Array.from({ length: n }, (_, i) => `<path d="M${-40 + i * 10} 240 Q120 ${y + 6 + i * 14} ${280 - i * 10} 240" fill="none" stroke="${line}" stroke-width="2" opacity=".85"/>`).join("");
+const road = (y, f, line) => `<path d="M100 ${y} L140 ${y} L220 240 L20 240 Z" fill="${f}"/><path d="M120 ${y + 6} V${y + 20} M120 ${y + 34} V${y + 56} M120 ${y + 74} V${y + 110}" stroke="${line}" stroke-width="4" stroke-dasharray="0"/>`;
+const tree = (x, y, s, f, t) => `<rect x="${x - 2 * s}" y="${y}" width="${4 * s}" height="${10 * s}" fill="${t}"/><circle cx="${x}" cy="${y - 4 * s}" r="${11 * s}" fill="${f}"/>`;
+const paws = (f) => [[40, 200, -20], [64, 186, 10], [92, 196, -10], [118, 180, 15], [150, 190, -15], [178, 174, 10], [204, 184, -10]].map(([x, y, r]) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(.7)" fill="${f}" opacity=".55"><ellipse cx="0" cy="4" rx="7" ry="6"/><circle cx="-7" cy="-5" r="3"/><circle cx="-2" cy="-9" r="3"/><circle cx="4" cy="-9" r="3"/><circle cx="8" cy="-4" r="3"/></g>`).join("");
 
-const grad = (id, stops, x2 = 1, y2 = 0) =>
-  `<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}">${stops.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join("")}</linearGradient>`;
+// ── Aileler: biçim, renkler, sahne ──
+// pal: [gök/zemin, uzak, yakın, vurgu]
+const FAM = {
+  "ilk-adim":      { shape: "circle",  pal: ["#FFE3B3", "#F7B267", "#EE8434", "#ffffff"], ink: "#7A3E10", scene: (p) => rays(120, 150, "#fff", 14, 0.35) + circ(120, 150, 34, "#FFD166") + hills(160, 8, p[1]) + `<path d="M120 152 Q150 180 104 200 Q70 216 120 250" fill="none" stroke="${p[2]}" stroke-width="26"/><path d="M120 152 Q150 180 104 200 Q70 216 120 250" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="6 8" opacity=".8"/>` },
+  "duzenli":       { shape: "tile",    pal: ["#D6F0EE", "#9ED9D2", "#00a499", "#ffffff"], ink: "#0B5D57", scene: (p) => Array.from({ length: 20 }, (_, i) => rect(30 + (i % 5) * 38, 34 + Math.floor(i / 5) * 40, 30, 32, i % 3 === 0 ? p[1] : "#ffffff", `rx="6" opacity=".9"`)).join("") },
+  "seri":          { shape: "shield",  pal: ["#3A0F2E", "#8E1B3B", "#F25C54", "#FFD166"], scene: (p) => rays(120, 210, "#F7B267", 12, 0.25) + `<path d="M0 240 Q60 150 120 200 Q180 120 240 190 V240 Z" fill="${p[1]}"/>` + dots("#FFD166", 3, 18, 2.5) },
+  "erkenci":       { shape: "arch",    pal: ["#FFB4A2", "#E5989B", "#6D597A", "#FFF1C1"], scene: (p) => `<rect width="240" height="240" fill="#FFCDB2"/>` + rays(120, 168, "#fff", 18, 0.3) + circ(120, 168, 46, "#FFE66D") + hills(170, 10, p[1], 1) + hills(196, 8, p[2], 2.5) },
+  "gezgin":        { shape: "hex",     pal: ["#CDEAC0", "#8CC084", "#4E8B5A", "#ffffff"], scene: (p) => `<path d="M10 40 L80 60 L160 34 L230 56 L230 210 L160 190 L80 214 L10 194 Z" fill="#F6F1D5"/><path d="M80 60 V214 M160 34 V190" stroke="#E2D9A8" stroke-width="3"/><path d="M30 170 Q70 120 110 150 T200 80" fill="none" stroke="#E76F51" stroke-width="4" stroke-dasharray="8 7"/>` + circ(30, 170, 7, "#E76F51") + circ(200, 80, 7, "#E76F51") },
+  "cok-yonlu":     { shape: "oct",     pal: ["#ffffff", "#643e87", "#00a499", "#F4F818"], scene: () => rect(0, 0, 120, 118, "#643e87") + rect(120, 0, 120, 118, "#00a499") + rect(0, 118, 120, 122, "#F25C54") + rect(120, 118, 120, 122, "#114956") },
+  "takim-oyuncusu":{ shape: "shield",  pal: ["#C7D2FE", "#818CF8", "#4F46E5", "#ffffff"], ink: "#312E81", scene: (p) => rect(0, 150, 240, 90, "#4F46E5") + `<path d="M0 150 H240" stroke="#fff" stroke-width="3" opacity=".6"/>` + circ(120, 190, 30, "none", `stroke="#fff" stroke-width="3" opacity=".6"`) + dots("#fff", 7, 10, 2) },
+  "kurucu":        { shape: "pennant", pal: ["#BDE0FE", "#A2D2FF", "#3D5A80", "#E63946"], ink: "#1D3557", scene: (p) => mountains(170, "#98C1D9", "#3D5A80", "#ffffff") },
+  "organizator":   { shape: "burst",   pal: ["#FFF3B0", "#F4F818", "#E09F3E", "#114956"], scene: (p) => rays(120, 116, "#E09F3E", 14, 0.3) + dots("#E09F3E", 11, 20, 3) },
+  "ev-sahibi":     { shape: "house",   pal: ["#FDE2E4", "#FAD2E1", "#C9184A", "#FFD166"], scene: (p) => rect(0, 0, 240, 240, "#2B2D42") + dots("#FFD166", 5, 16, 1.6) + `<path d="M80 214 L80 110 L160 110 L160 214 Z" fill="#FFD166"/><path d="M80 110 L118 122 L118 226 L80 214 Z" fill="#C9184A"/><path d="M40 240 L80 214 L160 214 L230 240 Z" fill="#FFD166" opacity=".45"/>` , glyphOff: true },
+  "sohbetci":      { shape: "bubble",  pal: ["#CAF0F8", "#90E0EF", "#0077B6", "#ffffff"], ink: "#03045E", scene: (p) => Array.from({ length: 6 }, (_, i) => rect(30 + (i % 2) * 60, 40 + i * 26, 120 - (i % 3) * 20, 14, i % 2 ? "#90E0EF" : "#ffffff", `rx="7" opacity=".7"`)).join("") },
+  "davetci":       { shape: "ticket",  pal: ["#FFE5EC", "#FFB3C6", "#FB6F92", "#ffffff"], ink: "#8B1E3F", scene: (p) => `<path d="M30 70 L120 130 L210 70" fill="none" stroke="#fff" stroke-width="6" opacity=".6"/>` + `<path d="M150 40 V190" stroke="#fff" stroke-width="3" stroke-dasharray="6 6" opacity=".7"/>` + dots("#fff", 9, 10, 2) },
+  "rotaci":        { shape: "diamond", pal: ["#D8F3DC", "#95D5B2", "#2D6A4F", "#FFB703"], ink: "#1B4332", scene: (p) => Array.from({ length: 7 }, (_, i) => `<ellipse cx="${130 - i * 3}" cy="${118 + i * 2}" rx="${18 + i * 16}" ry="${12 + i * 12}" fill="none" stroke="#2D6A4F" stroke-width="1.6" opacity="${0.5 - i * 0.04}"/>`).join("") + `<path d="M30 190 Q70 150 100 170 T170 90 T220 60" fill="none" stroke="#FFB703" stroke-width="5" stroke-linecap="round"/>` },
+  "programci":     { shape: "scallop", pal: ["#E0E1DD", "#778DA9", "#415A77", "#F4F818"], scene: (p) => rect(0, 0, 240, 240, "#1B263B") + Array.from({ length: 12 }, (_, i) => { const a = (i * 30 * Math.PI) / 180; return `<path d="M${120 + 74 * Math.cos(a)} ${116 + 74 * Math.sin(a)} L${120 + 84 * Math.cos(a)} ${116 + 84 * Math.sin(a)}" stroke="#F4F818" stroke-width="${i % 3 ? 2 : 4}"/>`; }).join("") },
+  "kendini-tanit": { shape: "card",    pal: ["#F1FAEE", "#A8DADC", "#457B9D", "#1D3557"], scene: (p) => rect(0, 0, 240, 62, "#457B9D") + rect(102, 26, 36, 8, "#F1FAEE", `rx="4"`) + rect(70, 176, 100, 8, "#A8DADC", `rx="4"`) + rect(86, 192, 68, 8, "#A8DADC", `rx="4"`) },
+  "tempo":         { shape: "dome",    pal: ["#FFF0F3", "#FFB3C1", "#FF4D6D", "#590D22"], scene: (p) => rect(0, 0, 240, 240, "#590D22") + [["#4CC9F0", 200, 240], ["#F4F818", 240, 290], ["#FF4D6D", 290, 340]].map(([c, a0, a1]) => { const r = 76, p0 = [120 + r * Math.cos((a0 * Math.PI) / 180), 158 + r * Math.sin((a0 * Math.PI) / 180)], p1 = [120 + r * Math.cos((a1 * Math.PI) / 180), 158 + r * Math.sin((a1 * Math.PI) / 180)]; return `<path d="M${p0[0]} ${p0[1]} A${r} ${r} 0 0 1 ${p1[0]} ${p1[1]}" fill="none" stroke="${c}" stroke-width="14"/>`; }).join("") },
+  "kalabalik":     { shape: "stadium", pal: ["#264653", "#2A9D8F", "#E9C46A", "#F4A261"], scene: (p) => rect(0, 0, 240, 240, "#264653") + Array.from({ length: 5 }, (_, r) => Array.from({ length: 14 }, (_, i) => circ(10 + i * 17 + (r % 2) * 8, 150 + r * 16, 7, ["#2A9D8F", "#E9C46A", "#F4A261", "#E76F51"][(i + r) % 4])).join("")).join("") + rays(120, 40, "#fff", 10, 0.12) },
+  "oncu":          { shape: "star",    pal: ["#10002B", "#3C096C", "#7B2CBF", "#F4F818"], scene: (p) => rect(0, 0, 240, 240, "#10002B") + dots("#fff", 21, 26, 1.6) + circ(190, 60, 22, "#7B2CBF") + `<path d="M40 220 Q100 160 120 120" fill="none" stroke="#F4F818" stroke-width="10" stroke-linecap="round" opacity=".6"/>` },
+};
 
-// k = içe kayma (çerçeve kalınlığı için aynı biçimin küçüğü)
-const shield = (k) =>
-  `M100 ${44 + k} L${178 - k} ${67 + k * 0.75} L${178 - k} 140 Q${178 - k} ${196 - k * 0.4} 100 ${230 - k * 1.15} Q${22 + k} ${196 - k * 0.4} ${22 + k} 140 L${22 + k} ${67 + k * 0.75} Z`;
-const plate = (k) =>
-  `M${36 + k} ${46 + k} H${164 - k} Q${176 - k} ${46 + k} ${175 - k} ${58 + k} L${171 - k} ${178 - k * 0.3} Q${170 - k} ${188 - k * 0.5} ${160 - k} ${192 - k * 0.5} L100 ${224 - k * 1.1} L${40 + k} ${192 - k * 0.5} Q${30 + k} ${188 - k * 0.5} ${29 + k} ${178 - k * 0.3} L${25 + k} ${58 + k} Q${24 + k} ${46 + k} ${36 + k} ${46 + k} Z`;
+// Branş sahneleri (madalya biçimi; zemin rengi branş rengi)
+const SPORT_SCENE = {
+  "Koşu": (c) => rect(0, 0, 240, 240, "#FFE1E8") + lanes(150, c, "#fff"),
+  "Bisiklet": (c) => rect(0, 0, 240, 240, "#FBEFD5") + hills(150, 12, "#E9C46A", 1) + road(140, "#5C5552", "#fff"),
+  "Yüzme": (c) => rect(0, 0, 240, 240, c) + Array.from({ length: 5 }, (_, i) => `<path d="M${20 + i * 50} 0 V240" stroke="#fff" stroke-width="3" stroke-dasharray="10 8" opacity=".5"/>`).join("") + waves(160, "#7DD3FC", 6),
+  "Triatlon": (c) => rect(0, 0, 240, 100, "#38BDF8") + rect(0, 100, 240, 70, "#94A3B8") + rect(0, 170, 240, 70, "#F97316") + `<path d="M0 135 H240" stroke="#fff" stroke-width="3" stroke-dasharray="12 10"/>`,
+  "Yürüyüş": (c) => rect(0, 0, 240, 240, "#DCFCE7") + hills(150, 10, "#86EFAC", 1) + `<path d="M120 150 Q160 190 90 240" fill="none" stroke="#FDE68A" stroke-width="22"/>` + tree(50, 140, 1, c, "#78350F") + tree(196, 132, 1.2, c, "#78350F"),
+  "Trekking": (c) => rect(0, 0, 240, 240, "#E7E5E4") + mountains(190, "#A8A29E", c, "#fff"),
+  "Tenis": (c) => rect(0, 0, 240, 240, "#3F6212") + `<path d="M40 40 H200 V200 H40 Z M40 120 H200 M70 40 V200 M170 40 V200 M70 80 H170 M70 160 H170 M120 80 V160" fill="none" stroke="#fff" stroke-width="3" opacity=".7"/>`,
+  "Padel": (c) => rect(0, 0, 240, 240, "#4C1D95") + `<path d="M40 30 H200 V210 H40 Z M40 120 H200 M120 70 V170 M40 70 H200 M40 170 H200" fill="none" stroke="#fff" stroke-width="3" opacity=".6"/>`,
+  "Basketbol": (c) => rect(0, 0, 240, 240, "#FDBA74") + Array.from({ length: 12 }, (_, i) => `<path d="M${i * 20} 0 V240" stroke="#F59E0B" stroke-width="2" opacity=".5"/>`).join("") + `<circle cx="120" cy="240" r="70" fill="none" stroke="#fff" stroke-width="4"/><path d="M0 120 H240" stroke="#fff" stroke-width="4"/>`,
+  "Voleybol": (c) => rect(0, 0, 240, 240, "#FEF3C7") + rect(0, 150, 240, 90, "#FCD34D") + `<path d="M0 120 H240" stroke="${c}" stroke-width="5"/>` + Array.from({ length: 12 }, (_, i) => `<path d="M${i * 20} 120 V150" stroke="${c}" stroke-width="1.5"/>`).join("") + `<path d="M0 150 H240" stroke="${c}" stroke-width="3"/>`,
+  "Futbol": (c) => Array.from({ length: 8 }, (_, i) => rect(i * 30, 0, 30, 240, i % 2 ? c : "#22C55E")).join("") + `<circle cx="120" cy="120" r="44" fill="none" stroke="#fff" stroke-width="4"/><path d="M120 0 V240" stroke="#fff" stroke-width="4"/>`,
+  "Kano": (c) => rect(0, 0, 240, 240, "#CFFAFE") + hills(120, 8, "#67E8F9", 2) + waves(140, c, 6) + waves(180, "#155E75", 5, 5),
+  "Kürek": (c) => rect(0, 0, 240, 240, "#DBEAFE") + waves(130, "#93C5FD", 5) + waves(165, c, 6, 5) + waves(200, "#1E3A8A", 5, 4),
+  "Crossfit": (c) => rect(0, 0, 240, 240, "#1E293B") + [40, 200].map((x) => `<circle cx="${x}" cy="186" r="40" fill="${c}"/><circle cx="${x}" cy="186" r="12" fill="#1E293B"/>`).join("") + rect(40, 182, 160, 8, "#94A3B8"),
+  "Pilates": (c) => rect(0, 0, 240, 240, "#FCE7F3") + circ(120, 150, 56, "#F9A8D4") + rect(0, 170, 240, 70, c),
+  "Yoga": (c) => rect(0, 0, 240, 240, "#FDF2F8") + rays(120, 160, "#F472B6", 16, 0.25) + circ(120, 160, 50, "#FBCFE8") + hills(176, 6, c, 1),
+  "Canicross": (c) => rect(0, 0, 240, 240, "#FEF3C7") + hills(150, 10, "#FCD34D", 1) + paws(c),
+  "Bikejoring": (c) => rect(0, 0, 240, 240, "#FFEDD5") + hills(150, 10, "#FDBA74", 1) + road(130, "#7C2D12", "#FFEDD5") + paws("#fff"),
+  "Dog Triatlon": (c) => rect(0, 0, 240, 100, "#7DD3FC") + rect(0, 100, 240, 140, "#FED7AA") + paws(c),
+  "Diğer": (c) => rect(0, 0, 240, 240, "#CCE5E3"),
+};
 
-const crown = (id) =>
-  `<g><path d="M62 42 L58 14 L80 28 L100 8 L120 28 L142 14 L138 42 Z" fill="url(#${id}-gold)"/>` +
-  `<circle cx="58" cy="12" r="6" fill="url(#${id}-gold)"/><circle cx="100" cy="7" r="6" fill="url(#${id}-gold)"/><circle cx="142" cy="12" r="6" fill="url(#${id}-gold)"/></g>`;
+// ── Metal ve seviye süsleri ──
+const starPath = (cx, cy, r) => P(Array.from({ length: 10 }, (_, i) => { const rr = i % 2 ? r * 0.45 : r; const a = ((-90 + 36 * i) * Math.PI) / 180; return [cx + rr * Math.cos(a), cy + rr * Math.sin(a)]; }));
 
-// glyph: { type: "line", svg } (24'lük çizgi ikon) ya da { type: "fill", d } (Material, 960'lık)
-function glyphSvg(glyph, color) {
+function heroGlyph(glyph, size = 84, cx = C, cy = CY, color = "#ffffff") {
   if (!glyph) return "";
-  if (glyph.type === "fill")
-    return `<svg x="62" y="80" width="76" height="76" viewBox="0 -960 960 960"><path d="${glyph.d}" fill="${color}"/></svg>`;
-  return `<svg x="64" y="82" width="72" height="72" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${glyph.svg}</svg>`;
+  const x = cx - size / 2, y = cy - size / 2;
+  if (glyph.type === "fill") {
+    const one = (dx, dy, f) => `<svg x="${x + dx}" y="${y + dy}" width="${size}" height="${size}" viewBox="0 -960 960 960"><path d="${glyph.d}" fill="${f}"/></svg>`;
+    return one(0, 0, color);
+  }
+  const one = (dx, dy, f, w) => `<svg x="${x + dx}" y="${y + dy}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${f}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${glyph.svg}</svg>`;
+  return one(0, 0, color, 2.2);
 }
 
-const ROMAN = { 1: "I", 2: "II", 3: "III" };
-
-// tier: 1 | 2 | 3 | "special"; uid sayfada benzersiz olmalı (degrade kimlikleri)
-export function badgeSvg({ glyph, tier = 1, uid = "b", size }) {
-  const T = BADGE_TIERS[tier] || BADGE_TIERS[1];
-  const special = tier === "special";
-  const crowned = tier === 3 || special;
-  const shape = special ? plate : shield;
-  const id = `mb-${uid}`;
-  const label = special ? "" : ROMAN[tier];
-  const wh = size ? ` width="${size}" height="${Math.round(size * 1.2)}"` : "";
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 240"${wh}>` +
-    `<defs>${grad(`${id}-f`, T.frame, 1, 1)}${grad(`${id}-r`, T.ribbon)}${grad(`${id}-gold`, GOLD)}` +
-    `<clipPath id="${id}-c"><path d="${shape(13)}"/></clipPath></defs>` +
-    (crowned ? crown(id) : "") +
-    `<path d="${shape(0)}" fill="url(#${id}-f)"/>` +
-    `<path d="${shape(9)}" fill="#ffffff"/>` +
-    `<path d="${shape(11)}" fill="url(#${id}-f)" opacity=".55"/>` +
-    `<g clip-path="url(#${id}-c)"><rect x="0" y="0" width="100" height="240" fill="#F4F4F4"/><rect x="100" y="0" width="100" height="240" fill="#E3E6E9"/></g>` +
-    glyphSvg(glyph, T.ink) +
-    // Kurdele: arkada katlanan iki uç + önde bant, hafif yatık
-    `<g transform="rotate(-9 100 176)">` +
-    `<path d="M-4 182 H34 V210 H-4 L6 196 Z" fill="url(#${id}-r)"/><path d="M14 190 L34 190 L34 202 Z" fill="${T.fold}"/>` +
-    `<path d="M166 142 H204 L194 156 L204 170 H166 Z" fill="url(#${id}-r)"/><path d="M186 162 L166 162 L166 150 Z" fill="${T.fold}"/>` +
-    `<rect x="14" y="162" width="172" height="28" fill="url(#${id}-r)"/>` +
-    (label
-      ? `<text x="100" y="184.5" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-size="22" font-weight="800" font-style="italic" fill="#ffffff" letter-spacing="2">${label}</text>`
-      : `<path d="M100 167 l3.6 7.4 8.1 1.2 -5.9 5.7 1.4 8.1 -7.2 -3.8 -7.2 3.8 1.4 -8.1 -5.9 -5.7 8.1 -1.2 Z" fill="#ffffff"/>`) +
-    `</g></svg>`;
-}
-
-// Kod → SVG (sayfa ve sunucudaki PNG aynı çizimi kullanır)
-export function badgeSvgByCode(code, uid, size) {
+// Düz (degradesiz) sticker stili: beyaz kesim kenarı + düz gölge + seviye rengi halka + sahne + büyük ikon.
+// Seviye: renk (bronz / gümüş / altın, düz) + altın seviyede arkada ışın; altta sayı (kaç etkinlik, kaç hafta…).
+const TIER = {
+  1: { ring: "#D9894F", ink: "#ffffff", pill: "#B8662C" },
+  2: { ring: "#AEBBC7", ink: "#24323F", pill: "#8797A6" },
+  3: { ring: "#F7B928", ink: "#4A3200", pill: "#E09B00" },
+  special: { ring: "#114956", ink: "#114956", pill: "#F4F818" },
+};
+function badgeSvgFlat(code, uid = code, size) {
   const b = BADGE_BY_CODE[code];
   if (!b) return "";
-  return badgeSvg({ glyph: BADGE_GLYPHS[b.family.glyph], tier: b.tier, uid: uid || code, size });
+  const f = b.family;
+  const id = `y${uid.replace(/[^a-zA-Z0-9]/g, "")}`;
+  const T = TIER[b.tier];
+  const isSport = !!f.sport;
+  const conf = isSport ? { shape: "medal" } : FAM[f.key];
+  const shape = SHAPES[conf.shape];
+  const glyph = BADGE_GLYPHS[f.glyph];
+  const sportColor = isSport ? glyph.color : null;
+  const scene = isSport ? (SPORT_SCENE[f.sport] || SPORT_SCENE["Diğer"])(sportColor) : `<rect width="240" height="240" fill="${conf.pal[0]}"/>` + conf.scene(conf.pal);
+  let out = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -6 252 262"${size ? ` width="${size}" height="${Math.round(size * 262 / 252)}"` : ""}>`;
+  out += `<defs><clipPath id="${id}c"><path d="${shape(12)}"/></clipPath></defs>`;
+  // Altın: arkada düz ışın patlaması
+  if (b.tier === 3) {
+    out += `<g opacity=".9">${Array.from({ length: 12 }, (_, i) => { const a = (i * 30 * Math.PI) / 180, a2 = ((i * 30 + 12) * Math.PI) / 180; return `<path d="M${C} ${CY} L${C + 140 * Math.cos(a)} ${CY + 140 * Math.sin(a)} L${C + 140 * Math.cos(a2)} ${CY + 140 * Math.sin(a2)} Z" fill="#FFE08A"/>`; }).join("")}</g>`;
+    out += [[22, 40, 9], [214, 52, 7], [26, 190, 6], [210, 196, 9]].map(([x, y, r]) => `<path d="${starPath(x, y, r)}" fill="#F7B928"/>`).join("");
+  }
+  if (isSport) out += `<path d="M80 -2 H112 L132 50 L104 60 Z" fill="${sportColor}"/><path d="M160 -2 H128 L108 50 L136 60 Z" fill="#1F2121" opacity=".25"/><path d="M160 -2 H128 L108 50 L136 60 Z" fill="${sportColor}" opacity=".8"/>`;
+  // Düz gölge + beyaz kesim kenarı
+  out += `<g transform="translate(0 7)"><path d="${shape(-6)}" fill="#114956" opacity=".16"/></g>`;
+  out += `<path d="${shape(-6)}" fill="#ffffff"/>`;
+  out += `<path d="${shape(0)}" fill="${T.ring}"/>`;
+  out += `<g clip-path="url(#${id}c)">${scene}</g>`;
+  const gy = conf.shape === "dome" ? 150 : conf.shape === "medal" ? CY + 14 : conf.shape === "pennant" ? 98 : conf.shape === "star" ? CY + 14 : conf.shape === "house" ? 162 : CY;
+  if (!conf.glyphOff) {
+    const plate = isSport || ["cok-yonlu", "organizator", "kendini-tanit", "gezgin"].includes(f.key);
+    if (plate) out += circ(C, gy, 40, isSport ? sportColor : f.key === "organizator" ? "#114956" : f.key === "kendini-tanit" ? "#457B9D" : f.key === "gezgin" ? "#4E8B5A" : "#1F2121", `stroke="#fff" stroke-width="5"`);
+    const ink = plate ? "#ffffff" : (conf.ink || "#ffffff");
+    out += heroGlyph(glyph, plate ? 54 : 84, C, gy, ink);
+  }
+  // Alt hap: sayı ya da yıldız
+  const py = conf.shape === "pennant" || conf.shape === "dome" ? 214 : 222;
+  if (b.tier === "special") {
+    out += `<rect x="${C - 26}" y="${py - 15}" width="52" height="30" rx="15" fill="#F4F818" stroke="#ffffff" stroke-width="4"/>`;
+    out += `<path d="${starPath(C, py, 9)}" fill="#114956"/>`;
+  } else {
+    const txt = String(b.need), w = 30 + txt.length * 12;
+    out += `<rect x="${C - w / 2}" y="${py - 17}" width="${w}" height="34" rx="17" fill="${T.pill}" stroke="#ffffff" stroke-width="4"/>`;
+    out += `<text x="${C}" y="${py + 7.5}" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-size="22" font-weight="800" fill="${b.tier === 1 ? "#ffffff" : T.ink}">${txt}</text>`;
+  }
+  return out + `</svg>`;
+}
+
+// Kod → SVG (sayfa, paylaşım kartı ve sunucudaki PNG aynı çizimi kullanır). Oran 252×262.
+export function badgeSvgByCode(code, uid, size) {
+  return badgeSvgFlat(code, uid || code, size);
 }

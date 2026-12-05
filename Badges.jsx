@@ -4,22 +4,21 @@ import React from "react";
 import { Share2, Loader2, ArrowLeft, Check, Lock } from "lucide-react";
 import { BADGES, BADGE_BY_CODE, BADGE_CATEGORIES, badgeSvgByCode } from "./backend/badgeArt.mjs";
 
-const ROMAN = { 1: "I", 2: "II", 3: "III" };
-
 // Görenin dilinde ad ve açıklama. sportLabel: ana bileşendeki branş çevirisi.
 export function badgeText(t, code, sportLabel) {
   const b = BADGE_BY_CODE[code];
   if (!b) return { name: code, description: "" };
   const f = b.family;
   const base = f.sport ? (sportLabel ? sportLabel(f.sport) : f.sport) : t(`badges.f.${f.key}.name`);
-  const name = b.level ? `${base} ${ROMAN[b.level]}` : base;
+  // Her seviyenin kendi adı (5 Aralık 2026, Melih: "1 2 3 demek komik"): badges.f.<aile>.l1–l3, branşta sportL1–L3.
+  const name = !b.level ? base : f.sport ? t(`badges.sportL${b.level}`).replace("{sport}", base) : t(`badges.f.${f.key}.l${b.level}`);
   let description;
   if (f.sport) description = (b.need === 1 ? t("badges.sportFirst") : t("badges.sportDesc")).replace("{sport}", base).replace("{n}", b.need);
   else description = t(`badges.f.${f.key}.desc`).replace("{n}", b.need);
   return { name, description };
 }
 
-// Rozet çizimi. uid sayfada benzersiz olmalı (SVG degrade kimlikleri); aynı rozet iki yerde
+// Rozet çizimi. uid sayfada benzersiz olmalı (SVG kırpma kimlikleri); aynı rozet iki yerde
 // görünebildiği için çağıran önek verir.
 export function BadgeArt({ code, uid, locked, className = "", style }) {
   const svg = React.useMemo(() => badgeSvgByCode(code, String(uid || code).replace(/[^a-zA-Z0-9-]/g, "")), [code, uid]);

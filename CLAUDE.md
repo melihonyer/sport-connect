@@ -782,8 +782,11 @@ seviye I/II/III ya da tek seferlik. Önerilen sayfa ve metinler Melih'in onayıy
   ölçü `metric`, eşikler), rozetler (`BADGES`), çizim (`badgeSvg`). Site Vite ile, backend `import('./badgeArt.mjs')` ile
   okur; **backend deploy'unda bu dosya da scp edilir**. Rozet KODLARI değişmez (`duzenli-2`, `sp-kosu-1`, `kurucu`): DB'de
   ve `users.pinned_badges` (TEXT[]) içinde duruyor. Branş ailesi `sp-<ascii>`; yeni branş eklenirse buraya da eklenir.
-- Çizim: kalkan, metalik çerçeve (degrade kuralına bilinçli istisna), kurdelede roma rakamı; III ve tek seferlik taçlı.
-  Kilitli hal SVG'de değil, CSS gri. İkonlar lucide + branşta `sportStyle.jsx`'in Material yolları (orada değişirse kopyalanır).
+- **Çizim (5 Aralık 2026, 2. tur, Melih onayladı):** ilk sürüm (hepsi aynı degradeli kalkan, roma rakamı) "eski tarz" bulundu.
+  Artık degrade YOK: düz renkli çıkartma (beyaz kesim kenarı + düz gölge). Her ailenin kendi silüeti, renkleri ve küçük sahnesi
+  (`FAM`), branşlar kurdeleli madalya + sporun sahnesi (`SPORT_SCENE`). Seviye çerçeve renginden: bronz / gümüş / altın (altında
+  arkada ışın), altta eşik sayısı; tek seferlik Deep Teal + sarı yıldız hapı. Oran 252×262. Kilitli hal SVG'de değil, CSS gri.
+  İkonlar lucide + branşta `sportStyle.jsx`'in Material yolları (orada değişirse kopyalanır). Yeni aile → `FAM`'a da eklenir.
 - Sayım `badgeMetrics` (backend): yalnız **tamamlanmış** (başlama saati geçmiş) etkinlikler; Erkenci < 08:00 yerel saat,
   Gezgin 25 km kümeleme, Seri üst üste hafta, Ev Sahibi = açtığın biten etkinliklere başkalarının katılımı, Davetçi =
   `users.invited_by` (kayıtta bekleyen ilk takım/etkinlik davetinin sahibi; 5 Aralık öncesi davetler bilinmiyor),
@@ -795,8 +798,10 @@ seviye I/II/III ya da tek seferlik. Önerilen sayfa ve metinler Melih'in onayıy
 - "Rozeti al" anı: kazanılan rozet `collected_at` boşken Deep Teal kartta sarı düğme; `POST /api/users/me/badges/collect`
   (`codes` yoksa hepsi). Jeton/puan YOK (Melih: "jetonsuz").
 - Sayfa `Badges.jsx` (`BadgesView`, modül düzeyinde; misafire kilitli katalog + giriş çağrısı). Metinler `badges.f.<aile>`,
-  `badges.cat/sort/collect…`, branşta `sportDesc/sportFirst` + `sports.*` (7 dil). Ad seviyeyle: "Düzenli II".
-- Paylaşım kartı `badgeCardBlob`: rozet görseli `GET /api/badge-art/<kod>` (sharp PNG, **uzantısız** — nginx statik kuralı).
+  `badges.cat/sort/collect…`, branşta `sportDesc/sportFirst` + `sports.*` (7 dil). **Roma rakamı yok** (Melih: "1 2 3 demek komik"):
+  her seviyenin kendi adı `badges.f.<aile>.l1–l3` (Isınma Turu · Rutin Oturdu · Yüzler Kulübü), branşta `badges.sportL1–L3`
+  ({sport}: İlk Koşu · Koşu Tutkunu · Koşu Ustası). Her dilde o dile özgü ad, çeviri değil; es/fr/it cinsiyetsiz kurulu.
+- Paylaşım kartı `badgeCardBlob` (Deep Teal, sarı "Rozet kazanıldı" hapı, büyük rozet, ad + sarı çizgi + açıklama): rozet görseli `GET /api/badge-art/<kod>` (sharp PNG, **uzantısız** — nginx statik kuralı).
 - Öne çıkan rozetler kodla, en çok 3, yalnız kazanılmış (sunucu `user_badge_awards`'tan bakar).
 - **Taşıma** bir kez (`app_settings` `badges_v2`): eski `user_badges` → yeni kodlar ALINMIŞ olarak; sonra herkes sessizce
   sayıldı. 5 Aralık 2026: 267 eski satır, 358 kişiye 600 yeni rozet, bildirim 0. Eski `badges`/`user_badges` tabloları

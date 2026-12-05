@@ -1572,21 +1572,30 @@ async function badgeCardBlob(badge, dateStr, texts) {
   const x = canvas.getContext("2d");
   x.fillStyle = "#114956"; x.fillRect(0, 0, W, H);
 
-  const bw = 600, bh = 720, bx = (W - bw) / 2, by = 420;
+  // Rozet çizimi 252×262 (badgeArt.mjs); üstte sarı "yeni rozet" hapı, adın altında kısa sarı çizgi (5 Aralık 2026).
+  const bw = 660, bh = Math.round(660 * 262 / 252), bx = (W - bw) / 2, by = 430;
   x.textAlign = "center";
-  try { x.letterSpacing = "10px"; } catch (_) {}
-  x.fillStyle = "#F4F818"; x.font = "700 40px Arial, sans-serif";
-  x.fillText(texts.unlocked, W / 2, by - 60);
+  try { x.letterSpacing = "8px"; } catch (_) {}
+  x.font = "800 38px Arial, sans-serif";
+  const pillW = x.measureText(texts.unlocked).width + 90, pillH = 80, pillY = by - 150;
+  x.fillStyle = "#F4F818";
+  x.beginPath();
+  if (x.roundRect) x.roundRect((W - pillW) / 2, pillY, pillW, pillH, pillH / 2); else x.rect((W - pillW) / 2, pillY, pillW, pillH);
+  x.fill();
+  x.fillStyle = "#114956"; x.textBaseline = "middle";
+  x.fillText(texts.unlocked, W / 2 + 4, pillY + pillH / 2 + 2);
+  x.textBaseline = "alphabetic";
   try { x.letterSpacing = "0px"; } catch (_) {}
 
   const img = await loadImageRobust(`${API_URL}/badge-art/${encodeURIComponent(badge.code)}`);
   x.drawImage(img, bx, by, bw, bh);
 
-  let y = by + bh + 110;
+  let y = by + bh + 120;
   x.fillStyle = "#ffffff"; x.font = "800 92px Arial, sans-serif";
   for (const line of wrapCanvasLines(x, badge.name, W - 160, 2)) { x.fillText(line, W / 2, y); y += 100; }
+  x.fillStyle = "#F4F818"; x.fillRect(W / 2 - 45, y - 50, 90, 9);
+  y += 30;
   x.fillStyle = "#cfe3e6"; x.font = "500 42px Arial, sans-serif";
-  y += 4;
   for (const line of wrapCanvasLines(x, badge.description, W - 200, 3)) { x.fillText(line, W / 2, y); y += 56; }
   if (dateStr) { x.fillStyle = "#8fded6"; x.font = "600 34px Arial, sans-serif"; x.fillText(dateStr, W / 2, y + 20); }
 
