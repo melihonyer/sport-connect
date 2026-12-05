@@ -1165,6 +1165,8 @@ const MAIL = {
 
     badgeTitle: 'Yeni Rozet!',
     badgeMsg: (b) => `"${b}" rozetini kazandın!`,
+    badgeMsgOne: `Yeni bir rozet kazandın. Rozetlerim’de seni bekliyor.`,
+    badgeMsgMany: (n) => `${n} yeni rozet kazandın. Rozetlerim’de seni bekliyor.`,
 
     nudgeTitle: 'Seni Özledik! 👋',
     nudgeMsg: 'Hadi kalk, bir etkinlik planla ya da var olan birine katıl, arkadaşlarınla buluş 💪',
@@ -1294,6 +1296,8 @@ const MAIL = {
 
     badgeTitle: 'New badge!',
     badgeMsg: (b) => `You earned the "${b}" badge!`,
+    badgeMsgOne: `You earned a new badge. It’s waiting in My Badges.`,
+    badgeMsgMany: (n) => `You earned ${n} new badges. They’re waiting in My Badges.`,
 
     nudgeTitle: 'We miss you! 👋',
     nudgeMsg: 'Come on — plan an event or join one, and meet up with your friends 💪',
@@ -1423,6 +1427,8 @@ const MAIL = {
 
     badgeTitle: 'Neues Abzeichen!',
     badgeMsg: (b) => `Du hast das Abzeichen „${b}“ erhalten!`,
+    badgeMsgOne: `Du hast ein neues Abzeichen erhalten. Es wartet in „Meine Abzeichen“.`,
+    badgeMsgMany: (n) => `Du hast ${n} neue Abzeichen erhalten. Sie warten in „Meine Abzeichen“.`,
 
     nudgeTitle: 'Wir vermissen dich! 👋',
     nudgeMsg: 'Los geht’s — plane ein Event oder mach bei einem mit und triff deine Freunde 💪',
@@ -1552,6 +1558,8 @@ const MAIL = {
 
     badgeTitle: 'Νέο σήμα!',
     badgeMsg: (b) => `Κέρδισες το σήμα «${b}»!`,
+    badgeMsgOne: `Κέρδισες ένα νέο σήμα. Σε περιμένει στα «Τα σήματά μου».`,
+    badgeMsgMany: (n) => `Κέρδισες ${n} νέα σήματα. Σε περιμένουν στα «Τα σήματά μου».`,
 
     nudgeTitle: 'Μας έλειψες! 👋',
     nudgeMsg: 'Έλα — οργάνωσε μια εκδήλωση ή δήλωσε συμμετοχή σε μία και βρες τους φίλους σου 💪',
@@ -1681,6 +1689,8 @@ const MAIL = {
 
     badgeTitle: '¡Nueva insignia!',
     badgeMsg: (b) => `¡Has conseguido la insignia «${b}»!`,
+    badgeMsgOne: `Has conseguido una insignia nueva. Te espera en «Mis insignias».`,
+    badgeMsgMany: (n) => `Has conseguido ${n} insignias nuevas. Te esperan en «Mis insignias».`,
 
     nudgeTitle: '¡Te echamos de menos! 👋',
     nudgeMsg: 'Venga: organiza un evento o apúntate a uno y queda con tus amigos 💪',
@@ -1810,6 +1820,8 @@ const MAIL = {
 
     badgeTitle: 'Nouveau badge !',
     badgeMsg: (b) => `Tu as obtenu le badge « ${b} » !`,
+    badgeMsgOne: `Tu as obtenu un nouveau badge. Il t’attend dans « Mes badges ».`,
+    badgeMsgMany: (n) => `Tu as obtenu ${n} nouveaux badges. Ils t’attendent dans « Mes badges ».`,
 
     nudgeTitle: 'Tu nous manques ! 👋',
     nudgeMsg: 'Allez : organise un événement ou participe à un autre, et retrouve tes amis 💪',
@@ -1939,6 +1951,8 @@ const MAIL = {
 
     badgeTitle: 'Nuovo badge!',
     badgeMsg: (b) => `Hai ottenuto il badge «${b}»!`,
+    badgeMsgOne: `Hai ottenuto un nuovo badge. Ti aspetta in «I miei badge».`,
+    badgeMsgMany: (n) => `Hai ottenuto ${n} nuovi badge. Ti aspettano in «I miei badge».`,
 
     nudgeTitle: 'Ci manchi! 👋',
     nudgeMsg: 'Dai: organizza un evento o partecipa a uno e ritrova i tuoi amici 💪',
@@ -3478,86 +3492,196 @@ const maskPersonName = (name) =>
     .join(' ');
 
 
-const checkAndAwardBadges = async (userId) => {
+// ═══════════════════════════════════════════════════════════════
+//  ROZETLER (5 Aralık 2026, Melih onayladı) — katalog backend/badgeArt.mjs'te (site ile ortak).
+//  Kazanılan rozet user_badge_awards'ta (kod + kazanma + "Rozeti al" anı). Geri alınmaz.
+//  Sayım yalnız TAMAMLANMIŞ (başlama saati geçmiş) etkinliklerden; bu yüzden katıl anı yetmez,
+//  runBadgeJob biten etkinliklerin katılımcılarını ve açanlarını yarım saatte bir yeniden sayar.
+//  Eski `badges`/`user_badges` tabloları yalnız tarih için duruyor (taşıma: migrateLegacyBadges).
+// ═══════════════════════════════════════════════════════════════
+const badgeArtP = import('./badgeArt.mjs');
+
+pool.query(`CREATE TABLE IF NOT EXISTS user_badge_awards (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    code TEXT NOT NULL,
+    earned_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    collected_at TIMESTAMPTZ,
+    PRIMARY KEY (user_id, code)
+  )`)
+  // Davetçi: kayıtta bekleyen ilk davetin sahibi (bu tarihten önceki davetler bilinmiyor)
+  .then(() => pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS invited_by INTEGER REFERENCES users(id) ON DELETE SET NULL`))
+  // Öne çıkan rozetler artık rozet KODU tutar (5 Aralık'ta kimse sabitlememişti)
+  .then(() => pool.query(`DO $$ BEGIN
+      IF (SELECT udt_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'pinned_badges') = '_int4' THEN
+        ALTER TABLE users ALTER COLUMN pinned_badges DROP DEFAULT, ALTER COLUMN pinned_badges TYPE TEXT[] USING '{}'::text[], ALTER COLUMN pinned_badges SET DEFAULT '{}';
+      END IF; END $$`))
+  .catch((e) => console.error('[Rozet] şema:', e.message));
+
+const BADGE_TEAM_ROLES_FOUNDER = ['owner'];
+const kmBetween = (a, b) => {
+  const R = 6371, r = Math.PI / 180;
+  const dLat = (b[0] - a[0]) * r, dLng = (b[1] - a[1]) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+};
+
+// Kişinin bütün rozet ölçüleri tek seferde. Silinmiş hesapta null.
+async function badgeMetrics(userId) {
+  const done = `${trainingUtcExpr('t')} < NOW()`;
+  const [att, misc] = await Promise.all([
+    pool.query(
+      `SELECT t.training_time::text AS tm, t.location_lat::float AS lat, t.location_lng::float AS lng,
+              COALESCE(NULLIF(t.sport, ''), tm.sport) AS sport,
+              to_char(date_trunc('week', t.training_date), 'YYYY-MM-DD') AS wk,
+              (SELECT count(*) FROM training_attendees x WHERE x.training_id = t.id)::int AS n
+         FROM training_attendees ta
+         JOIN trainings t ON t.id = ta.training_id
+         LEFT JOIN teams tm ON tm.id = t.team_id
+        WHERE ta.user_id = $1 AND ${done}`, [userId]),
+    pool.query(
+      `SELECT u.avatar, u.profile_sports, u.created_at, u.deleted_at,
+         (SELECT count(*) FROM team_members m JOIN teams tt ON tt.id = m.team_id
+            WHERE m.user_id = $1 AND NOT COALESCE(tt.unclaimed, false))::int AS teams,
+         (EXISTS (SELECT 1 FROM teams tt WHERE tt.owner_id = $1 AND NOT COALESCE(tt.unclaimed, false))
+           OR EXISTS (SELECT 1 FROM team_members m WHERE m.user_id = $1 AND m.role = ANY($2::text[])))::int AS founder,
+         (SELECT count(*) FROM trainings t WHERE t.created_by = $1 AND t.series_auto = false)::int AS created,
+         (SELECT count(*) FROM training_attendees ta JOIN trainings t ON t.id = ta.training_id
+            WHERE t.created_by = $1 AND ta.user_id <> $1 AND ${done})::int AS hosted,
+         ((SELECT count(*) FROM training_comments c WHERE c.user_id = $1 AND c.is_deleted IS NOT TRUE)
+          + (SELECT count(*) FROM team_posts p WHERE p.user_id = $1 AND p.is_deleted IS NOT TRUE))::int AS messages,
+         (SELECT count(*) FROM users x WHERE x.invited_by = $1 AND x.deleted_at IS NULL)::int AS invited,
+         (EXISTS (SELECT 1 FROM training_routes r JOIN trainings t ON t.id = r.training_id WHERE t.created_by = $1))::int AS route,
+         (EXISTS (SELECT 1 FROM training_series s WHERE s.created_by = $1))::int AS series,
+         (EXISTS (SELECT 1 FROM training_attendees ta WHERE ta.user_id = $1 AND ta.group_id IS NOT NULL))::int AS "group"
+       FROM users u WHERE u.id = $1`, [userId, BADGE_TEAM_ROLES_FOUNDER]),
+  ]);
+  const u = misc.rows[0];
+  if (!u || u.deleted_at) return null;
+  const rows = att.rows;
+  const m = {
+    completed: rows.length,
+    early: rows.filter((r) => r.tm && r.tm < '08:00').length,
+    crowd: rows.some((r) => r.n >= 20) ? 1 : 0,
+    teams: u.teams, founder: u.founder, created: u.created, hosted: u.hosted, messages: u.messages,
+    invited: u.invited, route: u.route, series: u.series, group: u.group,
+    profile: (u.avatar && Array.isArray(u.profile_sports) && u.profile_sports.length > 0) ? 1 : 0,
+    pioneer: new Date(u.created_at) < new Date('2026-12-31T21:00:00Z') ? 1 : 0, // 2026 bitmeden (İstanbul)
+  };
+  const sports = new Set();
+  for (const r of rows) if (r.sport && r.sport !== 'Diğer') { sports.add(r.sport); m[`sport:${r.sport}`] = (m[`sport:${r.sport}`] || 0) + 1; }
+  m.sports = sports.size;
+  // Gezgin: birbirine 25 km'den yakın olmayan yer sayısı (açgözlü kümeleme)
+  const places = [];
+  for (const r of rows) {
+    if (r.lat == null || r.lng == null) continue;
+    const p = [r.lat, r.lng];
+    if (!places.some((q) => kmBetween(p, q) < 25)) places.push(p);
+  }
+  m.places = places.length;
+  // Seri: üst üste en uzun hafta dizisi (Pazartesi başlangıçlı, etkinliğin yerel tarihi)
+  const weeks = [...new Set(rows.map((r) => Math.round(Date.parse(`${r.wk}T00:00:00Z`) / 604800000)))].sort((a, b) => a - b);
+  let best = 0, run = 0;
+  weeks.forEach((w, i) => { run = i > 0 && w === weeks[i - 1] + 1 ? run + 1 : 1; best = Math.max(best, run); });
+  m.streak = best;
+  return m;
+}
+
+// Hak edilen rozetleri yazar; yenilere TEK bildirim. silent: bildirim yok (toplu sayım, sayfa açılışı).
+async function evaluateBadges(userId, { silent = false } = {}) {
   try {
-    // Get user stats
-    const statsResult = await pool.query(
-      'SELECT * FROM user_stats WHERE user_id = $1',
-      [userId]
-    );
+    const { BADGES } = await badgeArtP;
+    const m = await badgeMetrics(userId);
+    if (!m) return [];
+    const due = BADGES.filter((b) => (m[b.family.metric] || 0) >= b.need).map((b) => b.code);
+    if (!due.length) return [];
+    const ins = await pool.query(
+      `INSERT INTO user_badge_awards (user_id, code) SELECT $1, unnest($2::text[])
+       ON CONFLICT DO NOTHING RETURNING code`, [userId, due]);
+    const n = ins.rows.length;
+    if (n && !silent) {
+      createNotif(userId, {
+        build: (L) => ({ title: tm(L, 'badgeTitle'), message: n === 1 ? tm(L, 'badgeMsgOne') : tm(L, 'badgeMsgMany', n) }),
+        type: 'badge', url: '/rozetlerim',
+      }).catch(() => {});
+    }
+    return ins.rows.map((r) => r.code);
+  } catch (error) {
+    console.error('Badge check error:', error.message);
+    return [];
+  }
+}
+const checkAndAwardBadges = (userId) => evaluateBadges(userId);
 
-    if (statsResult.rows.length === 0) return;
+// Yanıt başarıyla bittikten sonra işlemi yapanın rozetlerini yeniden say (yorum/duvar, profil, rota,
+// tempo grubu, davet kabulü). Katıl/ayrıl/takım uçları updateUserStats ile zaten sayıyor.
+const BADGE_AFTER_PATHS = ['/api/teams/:id/posts', '/api/trainings/:id', '/api/trainings/:id/my-group', '/api/auth/avatar',
+  '/api/auth/avatar/illustration', '/api/users/me/profile-style', '/api/teams/:id/accept-invite'];
+app.use(BADGE_AFTER_PATHS, (req, res, next) => {
+  if (req.method !== 'GET') {
+    res.on('finish', () => {
+      if (res.statusCode < 300 && req.user?.id) evaluateBadges(req.user.id).catch(() => {});
+    });
+  }
+  next();
+});
 
-    const stats = statsResult.rows[0];
+// Eski 20 rozetin karşılığı (kazanma tarihi korunur, "Rozeti al" sorulmaz)
+const LEGACY_BADGE_CODES = {
+  1: ['ilk-adim'], 2: ['duzenli-1'], 3: ['duzenli-1'], 4: ['duzenli-1', 'duzenli-2'], 5: ['duzenli-1', 'duzenli-2'],
+  6: ['takim-oyuncusu-1'], 7: ['takim-oyuncusu-1', 'takim-oyuncusu-2'], 8: ['organizator-1'], 9: ['sohbetci-1'],
+  10: ['duzenli-1', 'duzenli-2', 'duzenli-3'],
+};
+const LEGACY_SPORT_SLUG = { 'Bisiklet': 'bisiklet', 'Koşu': 'kosu', 'Yüzme': 'yuzme', 'Tenis': 'tenis', 'Kano': 'kano',
+  'Futbol': 'futbol', 'Basketbol': 'basketbol', 'Voleybol': 'voleybol', 'Yoga': 'yoga', 'Trekking': 'trekking' };
 
-    // Get all badges
-    const badgesResult = await pool.query('SELECT * FROM badges');
-    const badges = badgesResult.rows;
-
-    // Check each badge requirement
-    for (const badge of badges) {
-      let qualified = false;
-
-      if (badge.requirement_type === 'training_count') {
-        qualified = stats.total_trainings >= badge.requirement_value;
-      } else if (badge.requirement_type === 'distance') {
-        qualified = stats.total_distance >= badge.requirement_value;
-      } else if (badge.requirement_type === 'team_count') {
-        const teamCount = await pool.query(
-          'SELECT COUNT(*) FROM team_members WHERE user_id = $1',
-          [userId]
-        );
-        qualified = parseInt(teamCount.rows[0].count) >= badge.requirement_value;
-      } else if (badge.requirement_type === 'created_count') {
-        const createdCount = await pool.query(
-          'SELECT COUNT(*) FROM trainings WHERE created_by = $1 AND series_auto = false',
-          [userId]
-        );
-        qualified = parseInt(createdCount.rows[0].count) >= badge.requirement_value;
-      } else if (badge.requirement_type === 'comment_count') {
-        const commentCount = await pool.query(
-          'SELECT COUNT(*) FROM training_comments WHERE user_id = $1 AND is_deleted = false',
-          [userId]
-        );
-        qualified = parseInt(commentCount.rows[0].count) >= badge.requirement_value;
-      } else if (badge.requirement_type === 'sport_count' && badge.sport) {
-        // Kullanıcının katılıp tamamladığı, belirli spor dalındaki etkinlik sayısı
-        // (bireysel etkinlikte t.sport, takım etkinliğinde teams.sport)
-        const sportCount = await pool.query(
-          `SELECT COUNT(*) FROM training_attendees ta
-             JOIN trainings t ON ta.training_id = t.id
-             LEFT JOIN teams tm ON t.team_id = tm.id
-           WHERE ta.user_id = $1 AND ${trainingUtcExpr('t')} < NOW()
-             AND COALESCE(t.sport, tm.sport) = $2`,
-          [userId, badge.sport]
-        );
-        qualified = parseInt(sportCount.rows[0].count) >= badge.requirement_value;
-      }
-
-      if (qualified) {
-        // Award badge if not already awarded
-        await pool.query(
-          `INSERT INTO user_badges (user_id, badge_id)
-           VALUES ($1, $2)
-           ON CONFLICT (user_id, badge_id) DO NOTHING
-           RETURNING *`,
-          [userId, badge.id]
-        ).then(async (result) => {
-          if (result.rows.length > 0) {
-            await createNotif(userId, {
-              build: (L) => ({ title: tm(L, 'badgeTitle'), message: tm(L, 'badgeMsg', badge.name) }),
-              type: 'badge',
-              refId: badge.id,
-              url: '/rozetlerim',
-            });
-          }
-        });
+// Bir kez çalışır (app_settings 'badges_v2'): eski rozetleri taşır, herkesi sessizce sayar.
+// Yeni kazanılanlar "Rozeti al" ile bekler; bildirim/push GİTMEZ (362 kişiye toplu push olurdu).
+async function migrateLegacyBadges() {
+  try {
+    if (await getSetting('badges_v2', null)) return;
+    const old = await pool.query(`SELECT ub.user_id, ub.badge_id, ub.earned_at, b.sport FROM user_badges ub JOIN badges b ON b.id = ub.badge_id`);
+    let moved = 0;
+    for (const r of old.rows) {
+      const codes = LEGACY_BADGE_CODES[r.badge_id] || (LEGACY_SPORT_SLUG[r.sport] ? [`sp-${LEGACY_SPORT_SLUG[r.sport]}-1`] : []);
+      for (const code of codes) {
+        const x = await pool.query(
+          `INSERT INTO user_badge_awards (user_id, code, earned_at, collected_at) VALUES ($1, $2, $3, $3)
+           ON CONFLICT (user_id, code) DO UPDATE SET earned_at = LEAST(user_badge_awards.earned_at, EXCLUDED.earned_at)
+           RETURNING code`, [r.user_id, code, r.earned_at || new Date()]).catch(() => ({ rows: [] }));
+        moved += x.rows.length;
       }
     }
-  } catch (error) {
-    console.error('Badge check error:', error);
+    const users = await pool.query('SELECT id FROM users WHERE deleted_at IS NULL ORDER BY id');
+    let awarded = 0;
+    for (const u of users.rows) awarded += (await evaluateBadges(u.id, { silent: true })).length;
+    await setSetting('badges_v2', { at: new Date().toISOString(), moved, awarded, users: users.rows.length });
+    console.log(`[Rozet] taşıma bitti: ${moved} eski satır, ${awarded} yeni rozet, ${users.rows.length} kişi`);
+  } catch (e) {
+    console.error('[Rozet] taşıma:', e.message);
   }
-};
+}
+
+// Son 3 saatte başlamış (yani yeni tamamlanmış) etkinliklerin katılımcıları + açanları
+let badgeJobRunning = false;
+async function runBadgeJob() {
+  if (badgeJobRunning) return;
+  badgeJobRunning = true;
+  try {
+    const r = await pool.query(
+      `SELECT DISTINCT uid FROM (
+         SELECT ta.user_id AS uid FROM training_attendees ta JOIN trainings t ON t.id = ta.training_id
+          WHERE ${trainingUtcExpr('t')} BETWEEN NOW() - INTERVAL '3 hours' AND NOW()
+         UNION
+         SELECT t.created_by FROM trainings t
+          WHERE t.created_by IS NOT NULL AND ${trainingUtcExpr('t')} BETWEEN NOW() - INTERVAL '3 hours' AND NOW()
+       ) x`);
+    for (const row of r.rows) await evaluateBadges(row.uid);
+  } catch (e) {
+    console.error('[Rozet] iş:', e.message);
+  } finally {
+    badgeJobRunning = false;
+  }
+}
 
 const updateUserStats = async (userId) => {
   try {
@@ -4596,6 +4720,18 @@ app.post('/api/auth/register', authLimiter, async (req, res) => {
       expiresIn: '30d',
     });
 
+    // Davetçi rozeti: bu e-postaya bekleyen İLK davetin sahibi (takım ya da etkinlik daveti)
+    const inviter = await pool.query(
+      `SELECT inviter_id FROM (
+         SELECT inviter_id, created_at FROM team_invitations WHERE lower(invitee_email) = lower(trim($1))
+         UNION ALL
+         SELECT inviter_id, created_at FROM event_invitations WHERE lower(invitee_email) = lower(trim($1))
+       ) x WHERE inviter_id IS NOT NULL AND inviter_id <> $2 ORDER BY created_at LIMIT 1`, [email, user.id]).catch(() => ({ rows: [] }));
+    if (inviter.rows[0]) {
+      await pool.query('UPDATE users SET invited_by = $1 WHERE id = $2', [inviter.rows[0].inviter_id, user.id]).catch(() => {});
+      evaluateBadges(inviter.rows[0].inviter_id).catch(() => {});
+    }
+
     // Bekleyen takım davetlerini otomatik kabul et
     const invites = await pool.query(
       'SELECT * FROM team_invitations WHERE invitee_email = $1',
@@ -4814,14 +4950,14 @@ app.put('/api/users/me/profile-style', authenticateToken, async (req, res) => {
     }
     if ('pinned_badges' in body) {
       const raw = body.pinned_badges;
-      if (!Array.isArray(raw) || raw.length > PINNED_BADGES_MAX || raw.some((x) => !Number.isInteger(x))) return res.status(400).json({ error: 'Geçersiz değer.' });
+      if (!Array.isArray(raw) || raw.length > PINNED_BADGES_MAX || raw.some((x) => typeof x !== 'string' || x.length > 40)) return res.status(400).json({ error: 'Geçersiz değer.' });
       const ids = [...new Set(raw)];
       if (ids.length) {
-        // Yalnız kişinin kazandığı rozet öne çıkarılır.
-        const own = await pool.query('SELECT badge_id FROM user_badges WHERE user_id = $1 AND badge_id = ANY($2::int[])', [req.user.id, ids]);
+        // Yalnız kişinin kazandığı rozet öne çıkarılır (rozet KODU, user_badge_awards).
+        const own = await pool.query('SELECT code FROM user_badge_awards WHERE user_id = $1 AND code = ANY($2::text[])', [req.user.id, ids]);
         if (own.rows.length !== ids.length) return res.status(400).json({ error: 'Geçersiz değer.' });
       }
-      vals.push(ids); sets.push(`pinned_badges = $${vals.length}::int[]`);
+      vals.push(ids); sets.push(`pinned_badges = $${vals.length}::text[]`);
     }
     if ('monthly_goal' in body) {
       const g = body.monthly_goal;
@@ -8006,13 +8142,68 @@ app.get('/api/users/:id/stats', authenticateToken, async (req, res) => {
   }
 });
 
+// Katalog (kod, aile, seviye, eşik). Site katalogu badgeArt.mjs'ten okur; bu uç dış/eski istemciler için.
 app.get('/api/badges', async (req, res) => {
   try {
-    const result = await pool.query('SELECT * FROM badges ORDER BY requirement_value ASC');
-    res.json({ badges: result.rows });
+    const { BADGES } = await badgeArtP;
+    res.set('Cache-Control', 'public, max-age=3600');
+    res.json({ badges: BADGES.map((b) => ({ code: b.code, family: b.family.key, category: b.family.cat, level: b.level, need: b.need })) });
   } catch (error) {
     console.error('Get badges error:', error);
     res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Kendi rozetlerim + her ölçünün güncel değeri (ilerleme çubukları). Önce sessizce yeniden sayar:
+// sayfayı açan, saatlik işi beklemeden hak ettiğini görür.
+app.get('/api/users/me/badges', authenticateToken, async (req, res) => {
+  try {
+    await evaluateBadges(req.user.id, { silent: true });
+    const [rows, metrics] = await Promise.all([
+      pool.query('SELECT code, earned_at, collected_at FROM user_badge_awards WHERE user_id = $1 ORDER BY earned_at DESC', [req.user.id]),
+      badgeMetrics(req.user.id),
+    ]);
+    res.json({ earned: rows.rows, metrics: metrics || {} });
+  } catch (error) {
+    console.error('My badges error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// "Rozeti al": codes yoksa bekleyenlerin hepsi
+app.post('/api/users/me/badges/collect', authenticateToken, async (req, res) => {
+  try {
+    const codes = Array.isArray(req.body?.codes) ? req.body.codes.filter((c) => typeof c === 'string').slice(0, 200) : null;
+    const r = await pool.query(
+      `UPDATE user_badge_awards SET collected_at = NOW()
+        WHERE user_id = $1 AND collected_at IS NULL AND ($2::text[] IS NULL OR code = ANY($2::text[]))
+        RETURNING code, collected_at`, [req.user.id, codes]);
+    res.json({ collected: r.rows });
+  } catch (error) {
+    console.error('Collect badges error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Rozet görseli PNG (paylaşım kartı tuvali aynı kökenden okusun diye). Uzantı YOK: nginx'in statik
+// dosya kuralı uzantılı adresi yakalıyor (hazır çizim önizlemesindeki ders).
+const badgeArtCache = new Map();
+app.get('/api/badge-art/:code', async (req, res) => {
+  try {
+    const { BADGE_BY_CODE, badgeSvgByCode } = await badgeArtP;
+    const code = String(req.params.code);
+    if (!BADGE_BY_CODE[code]) return res.status(404).end();
+    let png = badgeArtCache.get(code);
+    if (!png) {
+      png = await sharp(Buffer.from(badgeSvgByCode(code, 'p')), { density: 300 }).resize(600).png().toBuffer();
+      if (badgeArtCache.size < 200) badgeArtCache.set(code, png);
+    }
+    res.set('Content-Type', 'image/png');
+    res.set('Cache-Control', 'public, max-age=86400');
+    res.send(png);
+  } catch (error) {
+    console.error('Badge art error:', error.message);
+    res.status(500).end();
   }
 });
 
@@ -9321,7 +9512,7 @@ app.get('/api/platform-stats', async (req, res) => {
       pool.query(`SELECT COUNT(*) FROM users`),
       pool.query(`SELECT COUNT(*) FROM trainings`),
       pool.query(`SELECT COUNT(*) FROM teams`),
-      pool.query(`SELECT COUNT(*) FROM user_badges`),
+      pool.query(`SELECT COUNT(*) FROM user_badge_awards`),
     ]);
     res.json({
       users:     parseInt(users.rows[0].count),
@@ -11479,7 +11670,7 @@ pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS lang VARCHAR(5)`).catch((
 // Profil özelleştirme (13 Kasım 2026, Melih): harf rengi + branşlarım (seviye, koşu temposu).
 pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_color VARCHAR(12), ADD COLUMN IF NOT EXISTS profile_sports JSONB NOT NULL DEFAULT '[]'::jsonb`).catch(() => {});
 // 2. parça: kapak görseli, öne çıkan rozetler (en çok 3), aylık etkinlik hedefi. Yalnız sahibine görünür.
-pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_cover VARCHAR(40), ADD COLUMN IF NOT EXISTS pinned_badges INTEGER[] NOT NULL DEFAULT '{}', ADD COLUMN IF NOT EXISTS monthly_goal SMALLINT`).catch(() => {});
+pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_cover VARCHAR(40), ADD COLUMN IF NOT EXISTS pinned_badges TEXT[] NOT NULL DEFAULT '{}', ADD COLUMN IF NOT EXISTS monthly_goal SMALLINT`).catch(() => {});
 // Admin'in "büyüme maili" gönderimleri: hangi takım/etkinlik, ne zaman, kaç kişiye.
 pool.query(`CREATE TABLE IF NOT EXISTS grow_email_log (
     id SERIAL PRIMARY KEY,
@@ -12248,6 +12439,8 @@ setTimeout(() => { runActivationEmails(); setInterval(runActivationEmails, 15 * 
 // Haftalık program: saatte bir, açılması gelen haftalar.
 const runSeriesJob = () => generateSeriesOccurrences().catch((e) => console.error('[SERIES] Hata:', e.message));
 setTimeout(() => { runSeriesJob(); setInterval(runSeriesJob, 60 * 60 * 1000); }, 3 * 60 * 1000);
+// Rozetler: önce bir kez taşıma + toplu sayım, sonra yarım saatte bir biten etkinlikler
+setTimeout(async () => { await migrateLegacyBadges(); runBadgeJob(); setInterval(runBadgeJob, 30 * 60 * 1000); }, 60 * 1000);
 
 // ── Soft-delete purge — 30 günü dolan hesapları kalıcı sil ──────────────────
 const ACCOUNT_PURGE_DAYS = 30;

@@ -774,6 +774,36 @@ Melih'in seçtiği 7 madde: 1 Branşlarım, 2 seviye + tempo, 3 kapak, 5 öne ç
   Karta dokununca saat penceresi açılır; durum profil açılınca ve pencere kapanınca tazelenir.
 - Takım üye satırında ad sütunu `basis-48`: dar ekranda rol seçimi + sil düğmesi adı harf harf sıkıştırıyordu.
 
+## Rozetler (5 Aralık 2026, Melih onayladı; MyWhoosh'tan uyarlandı)
+
+Eski 20 rozet (adı yalnız Türkçe, emoji DB'de, sayım yalnız katıl anında) kaldırıldı. Yeni sistem 95 rozet: 19 aile ×
+seviye I/II/III ya da tek seferlik. Önerilen sayfa ve metinler Melih'in onayıyla.
+- **Tek kaynak `backend/badgeArt.mjs`** (ESM): aileler (`BADGE_FAMILIES`: kod, kategori general/sport/team/special,
+  ölçü `metric`, eşikler), rozetler (`BADGES`), çizim (`badgeSvg`). Site Vite ile, backend `import('./badgeArt.mjs')` ile
+  okur; **backend deploy'unda bu dosya da scp edilir**. Rozet KODLARI değişmez (`duzenli-2`, `sp-kosu-1`, `kurucu`): DB'de
+  ve `users.pinned_badges` (TEXT[]) içinde duruyor. Branş ailesi `sp-<ascii>`; yeni branş eklenirse buraya da eklenir.
+- Çizim: kalkan, metalik çerçeve (degrade kuralına bilinçli istisna), kurdelede roma rakamı; III ve tek seferlik taçlı.
+  Kilitli hal SVG'de değil, CSS gri. İkonlar lucide + branşta `sportStyle.jsx`'in Material yolları (orada değişirse kopyalanır).
+- Sayım `badgeMetrics` (backend): yalnız **tamamlanmış** (başlama saati geçmiş) etkinlikler; Erkenci < 08:00 yerel saat,
+  Gezgin 25 km kümeleme, Seri üst üste hafta, Ev Sahibi = açtığın biten etkinliklere başkalarının katılımı, Davetçi =
+  `users.invited_by` (kayıtta bekleyen ilk takım/etkinlik davetinin sahibi; 5 Aralık öncesi davetler bilinmiyor),
+  Öncü = 2026 bitmeden (İstanbul) kayıt. "Diğer" branşı rozet vermez.
+- Kazanma `evaluateBadges` → `user_badge_awards (user_id, code, earned_at, collected_at)`. Tetikler: katıl/ayrıl/takım
+  (`updateUserStats`), etkinlik açma, yorum, ara katman `BADGE_AFTER_PATHS` (duvar, rota/grup, profil, avatar, davet kabulü),
+  `runBadgeJob` (30 dk'da bir, son 3 saatte başlayan etkinliklerin katılanları + açanı). Yeni rozet → **tek bildirim**
+  (`badgeMsgOne` / `badgeMsgMany(n)`), adres `/rozetlerim`. Sayfa açılınca sessizce yeniden sayar (bildirim yok).
+- "Rozeti al" anı: kazanılan rozet `collected_at` boşken Deep Teal kartta sarı düğme; `POST /api/users/me/badges/collect`
+  (`codes` yoksa hepsi). Jeton/puan YOK (Melih: "jetonsuz").
+- Sayfa `Badges.jsx` (`BadgesView`, modül düzeyinde; misafire kilitli katalog + giriş çağrısı). Metinler `badges.f.<aile>`,
+  `badges.cat/sort/collect…`, branşta `sportDesc/sportFirst` + `sports.*` (7 dil). Ad seviyeyle: "Düzenli II".
+- Paylaşım kartı `badgeCardBlob`: rozet görseli `GET /api/badge-art/<kod>` (sharp PNG, **uzantısız** — nginx statik kuralı).
+- Öne çıkan rozetler kodla, en çok 3, yalnız kazanılmış (sunucu `user_badge_awards`'tan bakar).
+- **Taşıma** bir kez (`app_settings` `badges_v2`): eski `user_badges` → yeni kodlar ALINMIŞ olarak; sonra herkes sessizce
+  sayıldı. 5 Aralık 2026: 267 eski satır, 358 kişiye 600 yeni rozet, bildirim 0. Eski `badges`/`user_badges` tabloları
+  duruyor (`/api/users/:id/stats` hâlâ okuyor), silinmedi.
+- Test: geçici kullanıcı + kendi gizli takımı + DB'ye geçmiş, herkese kapalı etkinlik; sonra hepsi silinir. Yerel backend
+  kopyası `-r` ön yükleyiciyle (e-posta anahtarları boş, 6543 + max 2, ≥20 sn zamanlayıcılar kapalı).
+
 ## Silme ve kayıt
 
 - Kullanıcı hesabı **yumuşak** silinir (`users.deleted_at`, 30 gün, sonra purge).

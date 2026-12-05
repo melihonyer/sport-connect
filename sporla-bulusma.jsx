@@ -89,6 +89,7 @@ import { sportStyle, SPORT_HEAD_BG } from "./sportStyle";
 import { DropZone, useFileDrop } from "./FileDrop";
 import RouteAnnounce, { ROUTE_ANNOUNCE_UNTIL, ROUTE_ANNOUNCE_KEY, ROUTE_ANNOUNCE_RESUME } from "./RouteAnnounce";
 import { formatRouteDistance, routeToGpx } from "./gpxRoute.js";
+import { BadgesView, BadgeArt, badgeText } from "./Badges.jsx";
 // Ağır kütüphaneler lazy yüklenir — ilk bundle'ı küçültür
 // Deploy sonrası eski sekme sorunu: rsync --delete-after eski parça dosyalarını
 // siler, ama açık duran sekmedeki index.html hâlâ ESKİ parça adlarını biliyor.
@@ -1499,295 +1500,6 @@ function HoverTip({ text, align = "center", className = "", children }) {
   );
 }
 
-// ═══════════════════════════════════════════════════════════════
-//  ROZET GÖRSELLERİ — perspektifli üçgen "madalya" rozetler
-//  Tek kaynak: hem sayfadaki SVG hem de paylaşım kartı (PNG) buradan üretilir.
-// ═══════════════════════════════════════════════════════════════
-
-// Rozet adına göre renk teması + sembol. Bilinmeyen rozet → varsayılan (teal).
-const BADGE_THEME = {
-  "Başlangıç":      { c1: "#34d399", c2: "#059669", glyph: "rosette" },
-  "Düzenli":        { c1: "#38bdf8", c2: "#0e3c47", glyph: "star"    },
-  "Azimli":         { c1: "#fb923c", c2: "#ea580c", glyph: "flame"   },
-  "Sporcu":         { c1: "#a78bfa", c2: "#6d28d9", glyph: "dumbbell"},
-  "Efsane":         { c1: "#fbbf24", c2: "#d97706", glyph: "trophy"  },
-  "Şampiyon":       { c1: "#fb7185", c2: "#be123c", glyph: "medal"   },
-  "Takım Oyuncusu": { c1: "#54889a", c2: "#00a499", glyph: "users"   },
-  "Lider":          { c1: "#fcd34d", c2: "#d97706", glyph: "crown"   },
-  "Organizatör":    { c1: "#818cf8", c2: "#4338ca", glyph: "megaphone" },
-  "Sohbetçi":       { c1: "#f472b6", c2: "#db2777", glyph: "chat"    },
-  // Spor dalı rozetleri
-  "Bisikletçi":     { c1: "#54889a", c2: "#00a499" },
-  "Koşucu":         { c1: "#fb923c", c2: "#ea580c" },
-  "Yüzücü":         { c1: "#38bdf8", c2: "#0e3c47" },
-  "Tenisçi":        { c1: "#a3e635", c2: "#4d7c0f" },
-  "Kanocu":         { c1: "#22d3ee", c2: "#0e7490" },
-  "Futbolcu":       { c1: "#34d399", c2: "#047857" },
-  "Basketbolcu":    { c1: "#fb7185", c2: "#be123c" },
-  "Voleybolcu":     { c1: "#fbbf24", c2: "#b45309" },
-  "Yogi":           { c1: "#c4b5fd", c2: "#6d28d9" },
-  "Kaşif":          { c1: "#8fbf9f", c2: "#3f7a5a" },
-};
-const badgeTheme = (name) => BADGE_THEME[name] || { c1: "#54889a", c2: "#00a499", glyph: "rosette" };
-
-// Rozet adı → sabit ascii dosya adı (paylaşım kartı için önceden üretilmiş PNG'ler).
-const BADGE_SLUG = {
-  "Başlangıç": "baslangic", "Düzenli": "duzenli", "Azimli": "azimli", "Sporcu": "sporcu",
-  "Efsane": "efsane", "Şampiyon": "sampiyon", "Takım Oyuncusu": "takim-oyuncusu", "Lider": "lider",
-  "Organizatör": "organizator", "Sohbetçi": "sohbetci", "Bisikletçi": "bisikletci", "Koşucu": "kosucu",
-  "Yüzücü": "yuzucu", "Tenisçi": "tenisci", "Kanocu": "kanocu", "Futbolcu": "futbolcu",
-  "Basketbolcu": "basketbolcu", "Voleybolcu": "voleybolcu", "Yogi": "yogi", "Kaşif": "kasif",
-};
-
-const slugify = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "") || "b";
-
-// ── Vintage amblem paleti ──
-const VP = {
-  cream: "#efe4c8", creamEdge: "#ddcfa6", ink: "#122636", inkSoft: "#1c3346",
-  sun: "#f7d774", sunDeep: "#f4a63c", star: "#f3e8c4",
-  m1: "#2f6f74", m2: "#255a63", m3: "#1a3f4c", pine: "#12303a", snow: "#dbeef0",
-};
-const n1 = (v) => Math.round(v * 10) / 10;
-
-// ── Sahne parçaları (string üreticiler) ──
-const lg = (id, a, b) => `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
-const mtn = (fill, pts) => `<polygon points="${pts} 184,264 16,264" fill="${fill}"/>`;
-function sunRays(cx, cy, r0, r1, fill, num = 14, rot = 0.15) {
-  let s = "";
-  for (let i = 0; i < num; i++) {
-    const a = rot + (i * 2 * Math.PI) / num;
-    const x1 = cx + Math.cos(a - 0.07) * r0, y1 = cy + Math.sin(a - 0.07) * r0;
-    const x2 = cx + Math.cos(a) * r1, y2 = cy + Math.sin(a) * r1;
-    const x3 = cx + Math.cos(a + 0.07) * r0, y3 = cy + Math.sin(a + 0.07) * r0;
-    s += `<path d="M${n1(x1)} ${n1(y1)} L${n1(x2)} ${n1(y2)} L${n1(x3)} ${n1(y3)} Z" fill="${fill}"/>`;
-  }
-  return s;
-}
-function pine(cx, baseY, h, fill = VP.pine) {
-  const w = h * 0.66;
-  return `<g fill="${fill}"><rect x="${n1(cx - h * 0.06)}" y="${n1(baseY - h * 0.14)}" width="${n1(h * 0.12)}" height="${n1(h * 0.18)}"/>`
-    + `<path d="M${n1(cx)} ${n1(baseY - h)} L${n1(cx + w * 0.42)} ${n1(baseY - h * 0.45)} L${n1(cx - w * 0.42)} ${n1(baseY - h * 0.45)} Z"/>`
-    + `<path d="M${n1(cx)} ${n1(baseY - h * 0.62)} L${n1(cx + w * 0.55)} ${n1(baseY - h * 0.08)} L${n1(cx - w * 0.55)} ${n1(baseY - h * 0.08)} Z"/></g>`;
-}
-const star4 = (x, y, s, fill = VP.star) =>
-  `<path d="M${x} ${y - s} L${x + s * 0.3} ${y - s * 0.3} L${x + s} ${y} L${x + s * 0.3} ${y + s * 0.3} L${x} ${y + s} L${x - s * 0.3} ${y + s * 0.3} L${x - s} ${y} L${x - s * 0.3} ${y - s * 0.3} Z" fill="${fill}"/>`;
-const bird = (x, y, s, fill) => `<path d="M${x - s} ${y} Q${x - s * 0.5} ${y - s * 0.6} ${x} ${y} Q${x + s * 0.5} ${y - s * 0.6} ${x + s} ${y}" fill="none" stroke="${fill}" stroke-width="${s * 0.28}" stroke-linecap="round"/>`;
-const cloud = (x, y, s, fill) => `<g fill="${fill}"><ellipse cx="${x}" cy="${y}" rx="${s}" ry="${s * 0.5}"/><ellipse cx="${x - s * 0.6}" cy="${y + s * 0.1}" rx="${s * 0.55}" ry="${s * 0.38}"/><ellipse cx="${x + s * 0.6}" cy="${y + s * 0.1}" rx="${s * 0.55}" ry="${s * 0.38}"/></g>`;
-const water = (topY, fill) => `<path d="M16 ${topY} q22 -6 42 0 t42 0 t42 0 t42 0 V264 H16 Z" fill="${fill}"/>`;
-
-// Sky + güneş + dağlar + çamlar → {defs, body}
-function landscape(uid, o) {
-  let defs = lg(`sky-${uid}`, o.sky[0], o.sky[1]);
-  let body = `<rect x="16" y="16" width="168" height="248" fill="url(#sky-${uid})"/>`;
-  (o.stars || []).forEach(([x, y, s]) => { body += star4(x, y, s); });
-  (o.clouds || []).forEach(([x, y, s]) => { body += cloud(x, y, s, "#ffffff28"); });
-  if (o.sun !== false) {
-    if (o.rays) body += sunRays(100, o.sunY, 30, o.rayR || 60, o.rayFill || o.sunFill, o.rayNum || 14);
-    body += `<circle cx="100" cy="${o.sunY}" r="${(o.sunR || 28) + 6}" fill="${o.sunFill}" opacity="0.25"/>`;
-    body += `<circle cx="100" cy="${o.sunY}" r="${o.sunR || 28}" fill="${o.sunFill}"/>`;
-  }
-  (o.ranges || []).forEach(([fill, pts]) => { body += mtn(fill, pts); });
-  (o.birds || []).forEach(([x, y, s]) => { body += bird(x, y, s, o.birdFill || "#12303a"); });
-  (o.pines || []).forEach(([cx, by, h]) => { body += pine(cx, by, h); });
-  if (o.ground) body += `<rect x="16" y="${o.ground}" width="168" height="${264 - o.ground}" fill="${VP.m3}"/>`;
-  return { defs, body };
-}
-
-// ── Rozete özel siluetler (koyu, VP.ink) ──
-const SUBJ = {
-  flag: (cx, by, h) => `<g fill="${VP.ink}"><rect x="${cx - 1.4}" y="${by - h}" width="2.8" height="${h}" rx="1.2"/><path d="M${cx + 1.2} ${by - h} L${cx + h * 0.62} ${by - h + h * 0.16} L${cx + 1.2} ${by - h + h * 0.32} Z" fill="${VP.sunDeep}"/></g>`,
-  trophy: (cx, cy, s) => `<g fill="${VP.ink}"><path d="M${cx - s * 0.42} ${cy - s * 0.5} h${s * 0.84} v${s * 0.16} a${s * 0.42} ${s * 0.42} 0 0 1 -${s * 0.84} 0 Z"/><path d="M${cx - s * 0.42} ${cy - s * 0.44} h-${s * 0.13} a${s * 0.17} ${s * 0.17} 0 0 0 ${s * 0.14} ${s * 0.22}" fill="none" stroke="${VP.ink}" stroke-width="${s * 0.07}"/><path d="M${cx + s * 0.42} ${cy - s * 0.44} h${s * 0.13} a${s * 0.17} ${s * 0.17} 0 0 1 -${s * 0.14} ${s * 0.22}" fill="none" stroke="${VP.ink}" stroke-width="${s * 0.07}"/><rect x="${cx - s * 0.08}" y="${cy - s * 0.02}" width="${s * 0.16}" height="${s * 0.22}"/><rect x="${cx - s * 0.26}" y="${cy + s * 0.2}" width="${s * 0.52}" height="${s * 0.1}" rx="${s * 0.03}"/><rect x="${cx - s * 0.34}" y="${cy + s * 0.3}" width="${s * 0.68}" height="${s * 0.1}" rx="${s * 0.03}"/></g>`,
-  crown: (cx, cy, s) => `<g fill="${VP.ink}"><path d="M${cx - s * 0.5} ${cy + s * 0.28} L${cx - s * 0.4} ${cy - s * 0.26} L${cx - s * 0.18} ${cy + s * 0.04} L${cx} ${cy - s * 0.38} L${cx + s * 0.18} ${cy + s * 0.04} L${cx + s * 0.4} ${cy - s * 0.26} L${cx + s * 0.5} ${cy + s * 0.28} Z"/><rect x="${cx - s * 0.5}" y="${cy + s * 0.26}" width="${s}" height="${s * 0.16}" rx="${s * 0.03}"/><circle cx="${cx - s * 0.4}" cy="${cy - s * 0.3}" r="${s * 0.06}"/><circle cx="${cx}" cy="${cy - s * 0.42}" r="${s * 0.06}"/><circle cx="${cx + s * 0.4}" cy="${cy - s * 0.3}" r="${s * 0.06}"/></g>`,
-  megaphone: (cx, cy, s) => `<g fill="${VP.ink}"><path d="M${cx - s * 0.5} ${cy - s * 0.16} L${cx + s * 0.12} ${cy - s * 0.4} L${cx + s * 0.12} ${cy + s * 0.4} L${cx - s * 0.5} ${cy + s * 0.16} Z"/><rect x="${cx - s * 0.66}" y="${cy - s * 0.16}" width="${s * 0.16}" height="${s * 0.32}" rx="${s * 0.04}"/><path d="M${cx - s * 0.34} ${cy + s * 0.16} l${s * 0.12} ${s * 0.34} h${s * 0.14} l-${s * 0.12} -${s * 0.34} Z"/></g><g fill="none" stroke="${VP.ink}" stroke-width="${s * 0.07}" stroke-linecap="round"><path d="M${cx + s * 0.28} ${cy - s * 0.22} a${s * 0.2} ${s * 0.2} 0 0 1 0 ${s * 0.44}"/><path d="M${cx + s * 0.44} ${cy - s * 0.34} a${s * 0.34} ${s * 0.34} 0 0 1 0 ${s * 0.68}"/></g>`,
-  chat: (cx, cy, s) => `<g fill="${VP.ink}"><path d="M${cx - s * 0.55} ${cy - s * 0.4} h${s * 0.7} a${s * 0.12} ${s * 0.12} 0 0 1 ${s * 0.12} ${s * 0.12} v${s * 0.34} a${s * 0.12} ${s * 0.12} 0 0 1 -${s * 0.12} ${s * 0.12} h-${s * 0.34} l-${s * 0.18} ${s * 0.2} v-${s * 0.2} h-${s * 0.18} a${s * 0.12} ${s * 0.12} 0 0 1 -${s * 0.12} -${s * 0.12} v-${s * 0.34} a${s * 0.12} ${s * 0.12} 0 0 1 ${s * 0.12} -${s * 0.12} Z"/><path d="M${cx + s * 0.02} ${cy - s * 0.05} h${s * 0.5} a${s * 0.12} ${s * 0.12} 0 0 1 ${s * 0.12} ${s * 0.12} v${s * 0.3} a${s * 0.12} ${s * 0.12} 0 0 1 -${s * 0.12} ${s * 0.12} h-${s * 0.16} v${s * 0.18} l-${s * 0.16} -${s * 0.18} h-${s * 0.2} a${s * 0.12} ${s * 0.12} 0 0 1 -${s * 0.12} -${s * 0.12} v-${s * 0.3} a${s * 0.12} ${s * 0.12} 0 0 1 ${s * 0.12} -${s * 0.12} Z" fill="${VP.inkSoft}"/></g>`,
-  dumbbell: (cx, cy, s) => `<g fill="${VP.ink}"><rect x="${cx - s * 0.6}" y="${cy - s * 0.26}" width="${s * 0.16}" height="${s * 0.52}" rx="${s * 0.05}"/><rect x="${cx - s * 0.46}" y="${cy - s * 0.16}" width="${s * 0.12}" height="${s * 0.32}" rx="${s * 0.04}"/><rect x="${cx - s * 0.36}" y="${cy - s * 0.08}" width="${s * 0.72}" height="${s * 0.16}" rx="${s * 0.05}"/><rect x="${cx + s * 0.34}" y="${cy - s * 0.16}" width="${s * 0.12}" height="${s * 0.32}" rx="${s * 0.04}"/><rect x="${cx + s * 0.44}" y="${cy - s * 0.26}" width="${s * 0.16}" height="${s * 0.52}" rx="${s * 0.05}"/></g>`,
-  bike: (cx, cy, s) => `<g fill="none" stroke="${VP.ink}" stroke-width="${s * 0.09}" stroke-linecap="round" stroke-linejoin="round"><circle cx="${cx - s * 0.6}" cy="${cy + s * 0.18}" r="${s * 0.34}"/><circle cx="${cx + s * 0.6}" cy="${cy + s * 0.18}" r="${s * 0.34}"/><path d="M${cx - s * 0.6} ${cy + s * 0.18} L${cx - s * 0.12} ${cy + s * 0.18} L${cx + s * 0.2} ${cy - s * 0.34} L${cx + s * 0.6} ${cy + s * 0.18} M${cx - s * 0.12} ${cy + s * 0.18} L${cx + s * 0.2} ${cy - s * 0.34} M${cx + s * 0.2} ${cy - s * 0.34} L${cx + s * 0.36} ${cy - s * 0.38}"/></g>`,
-  group: (cx, cy, s) => {
-    const p = (dx, r) => `<circle cx="${cx + dx}" cy="${cy - s * 0.18}" r="${r}"/><path d="M${cx + dx - r * 1.7} ${cy + s * 0.42} a${r * 1.7} ${r * 1.9} 0 0 1 ${r * 3.4} 0 Z"/>`;
-    return `<g fill="${VP.inkSoft}">${p(-s * 0.5, s * 0.2)}${p(s * 0.5, s * 0.2)}</g><g fill="${VP.ink}">${p(0, s * 0.26)}</g>`;
-  },
-  // ── Spor piktogramları (kalın yuvarlak çizgi + dolu kafa) ──
-  _fig: (parts, s) => `<g fill="none" stroke="${VP.ink}" stroke-width="${s * 0.15}" stroke-linecap="round" stroke-linejoin="round">${parts}</g>`,
-  _head: (x, y, s) => `<circle cx="${x}" cy="${y}" r="${s * 0.13}" fill="${VP.ink}"/>`,
-  runner: (cx, cy, s) => SUBJ._head(cx + s * 0.08, cy - s * 0.34, s) +
-    SUBJ._fig(`<path d="M${cx + s * 0.04} ${cy - s * 0.2} L${cx + s * 0.12} ${cy + s * 0.06}"/><path d="M${cx + s * 0.08} ${cy - s * 0.12} L${cx + s * 0.32} ${cy - s * 0.2}"/><path d="M${cx + s * 0.06} ${cy - s * 0.08} L${cx - s * 0.2} ${cy}"/><path d="M${cx + s * 0.12} ${cy + s * 0.06} L${cx + s * 0.28} ${cy + s * 0.16} L${cx + s * 0.22} ${cy + s * 0.4}"/><path d="M${cx + s * 0.12} ${cy + s * 0.06} L${cx - s * 0.12} ${cy + s * 0.2} L${cx - s * 0.3} ${cy + s * 0.12}"/>`, s),
-  cyclist: (cx, cy, s) => `<g fill="none" stroke="${VP.ink}" stroke-width="${s * 0.08}" stroke-linecap="round" stroke-linejoin="round"><circle cx="${cx - s * 0.42}" cy="${cy + s * 0.3}" r="${s * 0.22}"/><circle cx="${cx + s * 0.42}" cy="${cy + s * 0.3}" r="${s * 0.22}"/><path d="M${cx - s * 0.42} ${cy + s * 0.3} L${cx - s * 0.02} ${cy + s * 0.3} L${cx + s * 0.18} ${cy - s * 0.06} L${cx + s * 0.42} ${cy + s * 0.3} M${cx - s * 0.02} ${cy + s * 0.3} L${cx + s * 0.18} ${cy - s * 0.06} M${cx + s * 0.18} ${cy - s * 0.06} L${cx + s * 0.34} ${cy - s * 0.1}"/></g>` +
-    SUBJ._head(cx + s * 0.28, cy - s * 0.34, s) +
-    SUBJ._fig(`<path d="M${cx + s * 0.24} ${cy - s * 0.22} L${cx + s * 0.02} ${cy - s * 0.04}"/><path d="M${cx + s * 0.24} ${cy - s * 0.22} L${cx + s * 0.36} ${cy - s * 0.08}"/><path d="M${cx + s * 0.02} ${cy - s * 0.04} L${cx + s * 0.18} ${cy - s * 0.06}"/>`, s),
-  swimmer: (cx, cy, s) => SUBJ._head(cx - s * 0.18, cy - s * 0.02, s) +
-    SUBJ._fig(`<path d="M${cx - s * 0.06} ${cy + s * 0.02} L${cx + s * 0.34} ${cy + s * 0.08}"/><path d="M${cx - s * 0.1} ${cy} L${cx - s * 0.36} ${cy - s * 0.24}"/><path d="M${cx + s * 0.34} ${cy + s * 0.08} L${cx + s * 0.44} ${cy - s * 0.06}"/>`, s),
-  tennis: (cx, cy, s) => SUBJ._head(cx - s * 0.02, cy - s * 0.34, s) +
-    SUBJ._fig(`<path d="M${cx - s * 0.04} ${cy - s * 0.2} L${cx + s * 0.02} ${cy + s * 0.08}"/><path d="M${cx - s * 0.02} ${cy - s * 0.12} L${cx + s * 0.26} ${cy - s * 0.34}"/><path d="M${cx - s * 0.02} ${cy - s * 0.08} L${cx - s * 0.24} ${cy - s * 0.02}"/><path d="M${cx + s * 0.02} ${cy + s * 0.08} L${cx + s * 0.16} ${cy + s * 0.34} M${cx + s * 0.02} ${cy + s * 0.08} L${cx - s * 0.14} ${cy + s * 0.32}"/>`, s) +
-    `<ellipse cx="${cx + s * 0.32}" cy="${cy - s * 0.42}" rx="${s * 0.13}" ry="${s * 0.16}" fill="none" stroke="${VP.ink}" stroke-width="${s * 0.06}"/>`,
-  kayak: (cx, cy, s) => `<path d="M${cx - s * 0.5} ${cy + s * 0.24} Q${cx} ${cy + s * 0.44} ${cx + s * 0.5} ${cy + s * 0.24} Q${cx} ${cy + s * 0.34} ${cx - s * 0.5} ${cy + s * 0.24} Z" fill="${VP.inkSoft}"/>` +
-    SUBJ._head(cx, cy - s * 0.26, s) +
-    SUBJ._fig(`<path d="M${cx} ${cy - s * 0.14} L${cx} ${cy + s * 0.16}"/><path d="M${cx - s * 0.34} ${cy - s * 0.12} L${cx + s * 0.34} ${cy + s * 0.06}"/>`, s) +
-    `<path d="M${cx - s * 0.4} ${cy - s * 0.18} l${s * 0.1} -${s * 0.06} M${cx + s * 0.4} ${cy + s * 0.12} l${s * 0.1} ${s * 0.06}" stroke="${VP.ink}" stroke-width="${s * 0.1}" stroke-linecap="round"/>`,
-  footballer: (cx, cy, s) => SUBJ._head(cx - s * 0.06, cy - s * 0.34, s) +
-    SUBJ._fig(`<path d="M${cx - s * 0.1} ${cy - s * 0.2} L${cx - s * 0.02} ${cy + s * 0.04}"/><path d="M${cx - s * 0.06} ${cy - s * 0.12} L${cx - s * 0.28} ${cy - s * 0.16}"/><path d="M${cx - s * 0.05} ${cy - s * 0.1} L${cx + s * 0.18} ${cy - s * 0.12}"/><path d="M${cx - s * 0.02} ${cy + s * 0.04} L${cx - s * 0.2} ${cy + s * 0.16} L${cx - s * 0.16} ${cy + s * 0.4}"/><path d="M${cx - s * 0.02} ${cy + s * 0.04} L${cx + s * 0.16} ${cy + s * 0.12} L${cx + s * 0.34} ${cy + s * 0.06}"/>`, s) +
-    `<circle cx="${cx + s * 0.44}" cy="${cy + s * 0.16}" r="${s * 0.14}" fill="${VP.ink}"/><path d="M${cx + s * 0.34} ${cy + s * 0.12} l${s * 0.2} ${s * 0.08} M${cx + s * 0.44} ${cy + s * 0.02} l0 ${s * 0.28}" stroke="#ffffff55" stroke-width="${s * 0.03}"/>`,
-  basketball: (cx, cy, s) => SUBJ._head(cx - s * 0.04, cy - s * 0.3, s) +
-    SUBJ._fig(`<path d="M${cx - s * 0.02} ${cy - s * 0.16} L${cx + s * 0.04} ${cy + s * 0.1}"/><path d="M${cx} ${cy - s * 0.1} L${cx - s * 0.22} ${cy - s * 0.28}"/><path d="M${cx + s * 0.02} ${cy - s * 0.08} L${cx + s * 0.2} ${cy - s * 0.28}"/><path d="M${cx + s * 0.04} ${cy + s * 0.1} L${cx - s * 0.12} ${cy + s * 0.34} M${cx + s * 0.04} ${cy + s * 0.1} L${cx + s * 0.2} ${cy + s * 0.36}"/>`, s) +
-    `<circle cx="${cx - s * 0.06}" cy="${cy - s * 0.46}" r="${s * 0.14}" fill="${VP.ink}"/><path d="M${cx - s * 0.06} ${cy - s * 0.6} l0 ${s * 0.28} M${cx - s * 0.2} ${cy - s * 0.46} l${s * 0.28} 0" stroke="#ffffff55" stroke-width="${s * 0.03}"/>`,
-  volleyball: (cx, cy, s) => SUBJ._head(cx - s * 0.02, cy - s * 0.26, s) +
-    SUBJ._fig(`<path d="M${cx} ${cy - s * 0.12} L${cx + s * 0.04} ${cy + s * 0.12}"/><path d="M${cx + s * 0.02} ${cy - s * 0.06} L${cx + s * 0.24} ${cy - s * 0.3}"/><path d="M${cx + s * 0.01} ${cy - s * 0.04} L${cx - s * 0.22} ${cy - s * 0.16}"/><path d="M${cx + s * 0.04} ${cy + s * 0.12} L${cx - s * 0.1} ${cy + s * 0.36} M${cx + s * 0.04} ${cy + s * 0.12} L${cx + s * 0.2} ${cy + s * 0.36}"/>`, s) +
-    `<circle cx="${cx + s * 0.34}" cy="${cy - s * 0.44}" r="${s * 0.14}" fill="${VP.ink}"/><path d="M${cx + s * 0.34} ${cy - s * 0.58} l0 ${s * 0.28} M${cx + s * 0.2} ${cy - s * 0.44} l${s * 0.28} 0" stroke="#ffffff55" stroke-width="${s * 0.03}"/>`,
-  yoga: (cx, cy, s) => SUBJ._head(cx, cy - s * 0.3, s) +
-    `<path d="M${cx} ${cy - s * 0.16} L${cx} ${cy + s * 0.08}" stroke="${VP.ink}" stroke-width="${s * 0.15}" stroke-linecap="round"/>` +
-    `<path d="M${cx} ${cy + s * 0.08} L${cx - s * 0.4} ${cy + s * 0.28} L${cx - s * 0.06} ${cy + s * 0.28} M${cx} ${cy + s * 0.08} L${cx + s * 0.4} ${cy + s * 0.28} L${cx + s * 0.06} ${cy + s * 0.28}" fill="none" stroke="${VP.ink}" stroke-width="${s * 0.15}" stroke-linecap="round" stroke-linejoin="round"/>` +
-    `<path d="M${cx - s * 0.02} ${cy - s * 0.05} L${cx - s * 0.34} ${cy + s * 0.12} M${cx + s * 0.02} ${cy - s * 0.05} L${cx + s * 0.34} ${cy + s * 0.12}" stroke="${VP.ink}" stroke-width="${s * 0.13}" stroke-linecap="round"/>`,
-  hiker: (cx, cy, s) => SUBJ._head(cx - s * 0.02, cy - s * 0.34, s) +
-    `<path d="M${cx - s * 0.12} ${cy - s * 0.24} q-${s * 0.16} ${s * 0.04} -${s * 0.14} ${s * 0.22}" fill="none" stroke="${VP.ink}" stroke-width="${s * 0.18}" stroke-linecap="round"/>` +
-    SUBJ._fig(`<path d="M${cx - s * 0.04} ${cy - s * 0.2} L${cx + s * 0.02} ${cy + s * 0.06}"/><path d="M${cx - s * 0.02} ${cy - s * 0.12} L${cx + s * 0.2} ${cy - s * 0.04}"/><path d="M${cx + s * 0.02} ${cy + s * 0.06} L${cx + s * 0.16} ${cy + s * 0.16} L${cx + s * 0.14} ${cy + s * 0.4}"/><path d="M${cx + s * 0.02} ${cy + s * 0.06} L${cx - s * 0.14} ${cy + s * 0.2} L${cx - s * 0.16} ${cy + s * 0.4}"/>`, s) +
-    `<path d="M${cx + s * 0.22} ${cy - s * 0.06} L${cx + s * 0.3} ${cy + s * 0.42}" stroke="${VP.ink}" stroke-width="${s * 0.06}" stroke-linecap="round"/>`,
-};
-
-// Rozet adına göre sahne. uid → benzersiz gradient id'leri.
-function badgeScene(name, uid) {
-  const S = SUBJ;
-  const groundHill = `<path d="M16 240 Q60 220 100 232 T184 236 V264 H16 Z" fill="${VP.m3}"/>`;
-  switch (name) {
-    case "Başlangıç": { // gün doğumu + başlangıç bayrağı
-      const l = landscape(uid, { sky: ["#f7c25a", "#ef7d3b"], sunY: 150, sunR: 34, sunFill: VP.sun, rays: true, rayFill: "#f9d98a", rayR: 62,
-        ranges: [[VP.m2, "16,208 60,178 100,200 140,172 184,204"], [VP.m3, "16,236 50,214 92,236 130,216 184,232"]], pines: [[38, 250, 30], [162, 252, 26]] });
-      return { defs: l.defs, body: l.body + S.flag(100, 244, 52) };
-    }
-    case "Düzenli": { // sakin gün + yol + bisiklet
-      const l = landscape(uid, { sky: ["#7fd6d0", "#2f9b96"], sunY: 92, sunR: 26, sunFill: VP.sun,
-        ranges: [[VP.m1, "16,206 55,176 96,202 140,172 184,200"], [VP.m3, "16,238 60,222 120,238 184,224"]] });
-      const road = `<path d="M60 264 Q96 210 100 200 Q104 210 140 264 Z" fill="${VP.inkSoft}"/><path d="M99 264 Q100 220 100 206" stroke="${VP.sun}" stroke-width="3" stroke-dasharray="6 8" fill="none"/>`;
-      return { defs: l.defs, body: l.body + road + S.bike(100, 226, 34) };
-    }
-    case "Azimli": { // kararlı tırmanış + alev güneş
-      const l = landscape(uid, { sky: ["#f6a63c", "#e2562a"], sunY: 96, sunR: 30, sunFill: "#ffe08a", rays: true, rayFill: "#f6b24a", rayR: 64, rayNum: 16,
-        ranges: [[VP.m2, "16,224 70,150 108,196 184,214"], [VP.m3, "16,244 60,204 110,240 150,214 184,240"]], pines: [[150, 252, 24]] });
-      return { defs: l.defs, body: l.body + S.flag(108, 200, 40) };
-    }
-    case "Sporcu": { // atlet + dambıl
-      const l = landscape(uid, { sky: ["#54c4bd", "#1f7a74"], sunY: 90, sunR: 26, sunFill: VP.sun,
-        ranges: [[VP.m1, "16,204 58,178 100,200 142,176 184,202"], [VP.m3, "16,238 70,222 130,238 184,224"]] });
-      return { defs: l.defs, body: l.body + groundHill + S.dumbbell(100, 210, 62) };
-    }
-    case "Efsane": { // gece zirve + bayrak
-      const l = landscape(uid, { sky: ["#2c4a7c", "#132648"], sunY: 96, sunR: 22, sunFill: "#f3e8c4",
-        stars: [[46, 60, 3], [70, 90, 2], [150, 66, 3], [132, 96, 2], [40, 110, 2], [164, 120, 2.4]],
-        ranges: [[VP.m2, "16,236 66,146 100,196 140,158 184,220"]] });
-      const peak = `<polygon points="66,146 84,176 48,176" fill="${VP.snow}"/><polygon points="140,158 154,182 126,182" fill="${VP.snow}"/>`;
-      return { defs: l.defs, body: l.body + peak + S.flag(66, 148, 42) };
-    }
-    case "Şampiyon": { // altın ışınlar + kupa
-      const l = landscape(uid, { sky: ["#f7c948", "#ef8b2c"], sunY: 140, sunR: 0, sun: false });
-      const burst = sunRays(100, 150, 0, 150, "#f9d271", 22, 0.1) + sunRays(100, 150, 0, 150, "#f7c948", 22, 0.24);
-      const podium = `<rect x="70" y="238" width="60" height="26" fill="${VP.inkSoft}"/><rect x="60" y="250" width="80" height="14" fill="${VP.ink}"/>`;
-      return { defs: l.defs, body: l.body + burst + podium + S.trophy(100, 200, 74) };
-    }
-    case "Takım Oyuncusu": { // grup silueti
-      const l = landscape(uid, { sky: ["#6fd0cf", "#2a8f8c"], sunY: 88, sunR: 26, sunFill: VP.sun,
-        ranges: [[VP.m1, "16,206 60,180 100,202 140,178 184,204"], [VP.m3, "16,240 80,224 140,240 184,226"]] });
-      return { defs: l.defs, body: l.body + groundHill + S.group(100, 214, 46) };
-    }
-    case "Lider": { // taç + zirve
-      const l = landscape(uid, { sky: ["#f4a63c", "#e2562a"], sunY: 150, sunR: 30, sunFill: "#ffe08a", rays: true, rayFill: "#f6b24a", rayR: 60,
-        ranges: [[VP.m2, "16,232 66,168 100,208 140,170 184,226"], [VP.m3, "16,248 70,224 120,246 184,230"]] });
-      return { defs: l.defs, body: l.body + S.crown(100, 150, 70) };
-    }
-    case "Organizatör": { // megafon
-      const l = landscape(uid, { sky: ["#8f8be6", "#4338ca"], sunY: 90, sunR: 24, sunFill: "#e9e6ff",
-        ranges: [[VP.m2, "16,210 60,182 100,204 140,180 184,206"], [VP.m3, "16,240 80,226 140,240 184,228"]] });
-      return { defs: l.defs, body: l.body + groundHill + S.megaphone(96, 150, 78) };
-    }
-    case "Sohbetçi": { // sohbet balonları
-      const l = landscape(uid, { sky: ["#f6a4c0", "#db2777"], sunY: 92, sunR: 26, sunFill: "#ffe08a",
-        ranges: [[VP.m2, "16,208 58,182 100,204 142,182 184,206"], [VP.m3, "16,240 80,226 140,240 184,228"]] });
-      return { defs: l.defs, body: l.body + groundHill + S.chat(96, 150, 80) };
-    }
-    case "Bisikletçi": {
-      const l = landscape(uid, { sky: ["#7fd6d0", "#2f9b96"], sunY: 88, sunR: 26, sunFill: VP.sun, birds: [[54, 66, 9], [72, 58, 7]],
-        ranges: [[VP.m1, "16,206 58,180 100,202 140,178 184,204"], [VP.m3, "16,242 80,226 140,242 184,228"]] });
-      return { defs: l.defs, body: l.body + groundHill + S.cyclist(100, 208, 62) };
-    }
-    case "Koşucu": {
-      const l = landscape(uid, { sky: ["#f7c25a", "#ef7d3b"], sunY: 150, sunR: 32, sunFill: VP.sun, rays: true, rayFill: "#f9d98a", rayR: 60, birds: [[52, 72, 9], [150, 60, 8]],
-        ranges: [[VP.m2, "16,210 60,182 100,206 140,180 184,206"], [VP.m3, "16,242 80,226 140,242 184,228"]] });
-      return { defs: l.defs, body: l.body + groundHill + S.runner(100, 210, 64) };
-    }
-    case "Yüzücü": {
-      const l = landscape(uid, { sky: ["#7ecbf0", "#2b8fd0"], sunY: 84, sunR: 24, sunFill: "#fff2c0", clouds: [[56, 70, 14], [150, 56, 11]],
-        ranges: [[VP.m1, "16,196 70,174 130,192 184,176"]] });
-      return { defs: l.defs, body: l.body + water(196, "#1f6f8c") + water(214, "#155a73") + S.swimmer(100, 210, 62) };
-    }
-    case "Tenisçi": {
-      const l = landscape(uid, { sky: ["#c7e86a", "#7bb43a"], sunY: 86, sunR: 24, sunFill: "#fff2c0", birds: [[150, 62, 8]],
-        ranges: [[VP.m1, "16,206 60,184 100,204 140,182 184,206"], [VP.m3, "16,242 80,228 140,242 184,230"]] });
-      const court = `<rect x="52" y="238" width="96" height="26" fill="#2f7a3a"/><rect x="98" y="238" width="4" height="26" fill="#dbe4c4"/>`;
-      return { defs: l.defs, body: l.body + court + S.tennis(100, 206, 66) };
-    }
-    case "Kanocu": {
-      const l = landscape(uid, { sky: ["#67d3e8", "#1596b4"], sunY: 84, sunR: 24, sunFill: "#fff2c0", clouds: [[58, 66, 12]], birds: [[146, 58, 8]],
-        ranges: [[VP.m3, "16,192 70,170 130,188 184,172"]] });
-      return { defs: l.defs, body: l.body + water(194, "#127088") + water(212, "#0c5871") + S.kayak(100, 200, 66) };
-    }
-    case "Futbolcu": {
-      const l = landscape(uid, { sky: ["#63d6a0", "#1f9b6a"], sunY: 86, sunR: 24, sunFill: "#fff2c0", birds: [[54, 62, 8]],
-        ranges: [[VP.m1, "16,208 70,188 130,206 184,188"]] });
-      const field = `<rect x="16" y="232" width="168" height="32" fill="#2c7d4e"/><path d="M16 232 h168" stroke="#dff0e2" stroke-width="2" opacity="0.5"/>`;
-      return { defs: l.defs, body: l.body + field + S.footballer(98, 206, 64) };
-    }
-    case "Basketbolcu": {
-      const l = landscape(uid, { sky: ["#f6a24a", "#e2562a"], sunY: 92, sunR: 26, sunFill: "#ffe08a", rays: true, rayFill: "#f6b24a", rayR: 58,
-        ranges: [[VP.m3, "16,224 70,200 130,222 184,202"]] });
-      const court = `<rect x="16" y="234" width="168" height="30" fill="#8a3f22"/>`;
-      return { defs: l.defs, body: l.body + court + S.basketball(100, 206, 66) };
-    }
-    case "Voleybolcu": {
-      const l = landscape(uid, { sky: ["#fbd15a", "#e79a2a"], sunY: 88, sunR: 24, sunFill: "#fff2c0", clouds: [[150, 60, 11]],
-        ranges: [[VP.m1, "16,210 70,190 130,208 184,190"]] });
-      const sand = `<rect x="16" y="234" width="168" height="30" fill="#d8b25e"/><rect x="99" y="206" width="2.5" height="30" fill="${VP.ink}"/>`;
-      return { defs: l.defs, body: l.body + sand + S.volleyball(96, 206, 62) };
-    }
-    case "Yogi": {
-      const l = landscape(uid, { sky: ["#b9a7f2", "#6d43c9"], sunY: 150, sunR: 30, sunFill: "#f3e3ff", rays: true, rayFill: "#c9b6f5", rayR: 56, birds: [[54, 70, 8], [148, 66, 7]],
-        ranges: [[VP.m2, "16,214 66,190 100,210 140,188 184,214"]] });
-      return { defs: l.defs, body: l.body + groundHill + S.yoga(100, 208, 62) };
-    }
-    case "Kaşif": {
-      const l = landscape(uid, { sky: ["#8fd4c6", "#2f8f86"], sunY: 84, sunR: 22, sunFill: "#fff2c0", birds: [[52, 60, 9], [70, 52, 7]],
-        ranges: [[VP.m2, "16,226 66,158 108,198 184,214"], [VP.m3, "16,246 60,214 110,242 150,220 184,244"]], pines: [[150, 252, 22]] });
-      return { defs: l.defs, body: l.body + S.hiker(96, 214, 64) };
-    }
-    default: {
-      const l = landscape(uid, { sky: ["#54c4bd", "#1f7a74"], sunY: 92, sunR: 28, sunFill: VP.sun,
-        ranges: [[VP.m2, "16,208 60,180 100,204 140,178 184,204"], [VP.m3, "16,240 80,224 140,240 184,226"]], pines: [[40, 250, 26], [160, 252, 24]] });
-      return { defs: l.defs, body: l.body + S.flag(100, 244, 48) };
-    }
-  }
-}
-
-// Amblem (defs + body), 0..200 × 0..280 koordinatında. Krem sticker + sahne + çerçeve.
-function buildEmblem(name, uid) {
-  const scene = badgeScene(name, uid);
-  const defs = `<clipPath id="win-${uid}"><rect x="18" y="18" width="164" height="244" rx="80" ry="82"/></clipPath>${scene.defs}`;
-  const body =
-    `<rect x="12" y="16" width="176" height="256" rx="88" fill="#0b1a24" opacity="0.18"/>` +          // gölge
-    `<rect x="8" y="8" width="184" height="264" rx="92" fill="${VP.cream}" stroke="${VP.creamEdge}" stroke-width="2"/>` + // krem sticker
-    `<g clip-path="url(#win-${uid})">${scene.body}</g>` +
-    `<rect x="18" y="18" width="164" height="244" rx="80" ry="82" fill="none" stroke="${VP.ink}" stroke-width="4.5"/>`;    // iç çerçeve
-  return { defs, body };
-}
-
-// Sayfadaki rozet SVG'si (string). w = genişlik px; boy = w*1.4 (dikey kapsül).
-function buildBadgeSvg(name, earned, w = 150) {
-  const uid = slugify(name) + (earned ? "-e" : "-l");
-  const em = buildEmblem(name, uid);
-  const h = Math.round(w * 1.4);
-  const inner = earned
-    ? em.body
-    : `<g filter="url(#gray-${uid})" opacity="0.9">${em.body}</g>` +
-      `<g transform="translate(140 200)"><circle cx="20" cy="20" r="20" fill="${VP.ink}"/><rect x="11" y="18" width="18" height="15" rx="2.5" fill="${VP.cream}"/><path d="M14 18 v-4 a6 6 0 0 1 12 0 v4" fill="none" stroke="${VP.cream}" stroke-width="3"/></g>`;
-  const grayDef = earned ? "" : `<filter id="gray-${uid}"><feColorMatrix type="saturate" values="0.12"/></filter>`;
-  return `<svg viewBox="0 0 200 280" width="${w}" height="${h}" xmlns="http://www.w3.org/2000/svg"><defs>${em.defs}${grayDef}</defs>${inner}</svg>`;
-}
-
 // Gerçek muuvlink wordmark (logo-yatay.svg) — istenen genişliğe ölçekli, tek renk.
 const MUUVLINK_LOGO_PATHS = [
   "M38.6,42.7v-22.7c-.1,0-11.1,18.4-11.1,18.4h-5.4l-10.9-17.8v22H0V0h10l15,24.7L39.6,0h10v42.7c.1,0-11,0-11,0Z",
@@ -1799,44 +1511,6 @@ const MUUVLINK_LOGO_PATHS = [
   "M303.6,0l-18.4,42.7h-6.5l-10.6-29.9-12.9,29.9h-7.9L265.7,0h6.5l10.7,29.9L295.7,0h7.9Z",
   "M326,19.9l9.9,22.8h-8.9l-8-18-9.8,7.1-4.7,10.9h-7.9L315.1,0h7.9l-9.3,21.6L343.5,0h10l-27.4,19.8h-.1Z",
 ];
-function muuvlinkLogoMarkup(cx, y, targetW, color = "#ffffff") {
-  const scale = targetW / 353.5;
-  const x = cx - targetW / 2;
-  return `<g transform="translate(${x} ${y}) scale(${scale})" fill="${color}">${MUUVLINK_LOGO_PATHS.map(d => `<path d="${d}"/>`).join("")}</g>`;
-}
-
-// Instagram/WhatsApp hikaye kartı (1080×1920 PNG) — markalı.
-function buildBadgeStorySvg(badge, earned, dateStr, texts) {
-  const W = 1080, H = 1920;
-  const theme = badgeTheme(badge.name);
-  const uid = slugify(badge.name) + "-story";
-  const em = buildEmblem(badge.name, uid);
-  const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const bw = 560, bh = bw * 1.4;                 // amblem boyutu
-  const bx = (W - bw) / 2, by = 470;
-  const k = bw / 200;
-  return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">
-    <defs>
-      <linearGradient id="bg-${uid}" x1="0" y1="0" x2="0.3" y2="1">
-        <stop offset="0" stop-color="#0f2f33"/><stop offset="0.55" stop-color="#0d3b3e"/><stop offset="1" stop-color="#062225"/>
-      </linearGradient>
-      <radialGradient id="glow-${uid}" cx="0.5" cy="0.42" r="0.5">
-        <stop offset="0" stop-color="${theme.c1}" stop-opacity="0.32"/><stop offset="1" stop-color="${theme.c1}" stop-opacity="0"/>
-      </radialGradient>
-      ${em.defs}
-    </defs>
-    <rect width="${W}" height="${H}" fill="url(#bg-${uid})"/>
-    <rect width="${W}" height="${H}" fill="url(#glow-${uid})"/>
-    <text x="${W / 2}" y="400" text-anchor="middle" fill="${theme.c1}" font-family="Arial, Helvetica, sans-serif" font-size="40" font-weight="700" letter-spacing="14">${esc(texts.unlocked)}</text>
-    <g transform="translate(${bx} ${by}) scale(${k})">${em.body}</g>
-    <text x="${W / 2}" y="${by + bh + 96}" text-anchor="middle" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-size="100" font-weight="800" letter-spacing="-2">${esc(badge.name)}</text>
-    <text x="${W / 2}" y="${by + bh + 162}" text-anchor="middle" fill="#a7d8d6" font-family="Arial, Helvetica, sans-serif" font-size="44" font-weight="500">${esc(badge.description)}</text>
-    ${dateStr ? `<text x="${W / 2}" y="${by + bh + 226}" text-anchor="middle" fill="#5f9b98" font-family="Arial, Helvetica, sans-serif" font-size="34" font-weight="600" letter-spacing="2">${esc(dateStr)}</text>` : ""}
-    ${muuvlinkLogoMarkup(LOGO_WORDMARK_CX, 1748, 300, "#ffffff")}
-    <text x="${W / 2}" y="1852" text-anchor="middle" fill="#4f817e" font-family="Arial, Helvetica, sans-serif" font-size="32" font-weight="600" letter-spacing="4">muuvlink.app</text>
-  </svg>`;
-}
-
 // Tam logo yerleşimi: M amblemi (favicon.png) + wordmark yan yana, ortalı ve
 // dikey hizalı. M, wordmark yüksekliğinin ~1.6 katı (header'daki oranla aynı).
 const LOGO_WORDMARK_W = 300;
@@ -1877,103 +1551,45 @@ async function loadImageRobust(url) {
   }
 }
 
-// Story SVG → PNG Blob. SVG'yi BLOB URL ile yükleriz (Safari data-URI'de canvas'ı
-// "tainted" sayıp toBlob'u patlatıyor → masaüstünde "paylaşım oluşturulamadı" hatası).
-// Ayrıca M amblemini (favicon, same-origin) kanvasa bindirip tam logoyu tamamlarız.
-async function storyToPngBlob(svgString) {
-  const W = 1080, H = 1920;
-  const svgBlob = new Blob([svgString], { type: "image/svg+xml;charset=utf-8" });
-  const svgUrl = URL.createObjectURL(svgBlob);
-  try {
-    const svgImg = await loadImage(svgUrl);
-    const canvas = document.createElement("canvas");
-    canvas.width = W; canvas.height = H;
-    const ctx = canvas.getContext("2d");
-    ctx.drawImage(svgImg, 0, 0, W, H);
-    // Tam logo: M amblemini (same-origin PNG) wordmark'ın soluna çiz — taint yok.
-    try {
-      const mark = await loadImage(`${window.location.origin}/icons/favicon.png`);
-      ctx.drawImage(mark, LOGO_MARK_X, LOGO_MARK_Y, LOGO_MARK_SIZE, LOGO_MARK_SIZE);
-    } catch (_) { /* amblem yüklenemezse yalnız wordmark kalır */ }
-    return await new Promise((resolve, reject) =>
-      canvas.toBlob((b) => b ? resolve(b) : reject(new Error("toBlob null")), "image/png"));
-  } finally {
-    URL.revokeObjectURL(svgUrl);
+// Rozet paylaşım kartı (1080×1920), Canvas 2D. Rozet görseli sunucudan PNG (/api/badge-art/<kod>,
+// aynı köken → tuval kirlenmez; iOS Safari SVG çizince toBlob'u patlatıyordu). Zemin düz Deep Teal.
+function wrapCanvasLines(x, text, maxW, maxLines) {
+  const words = String(text || "").split(/\s+/).filter(Boolean);
+  const lines = [];
+  let cur = "";
+  for (const w of words) {
+    const tryLine = cur ? `${cur} ${w}` : w;
+    if (x.measureText(tryLine).width <= maxW || !cur) cur = tryLine;
+    else { lines.push(cur); cur = w; }
   }
+  if (cur) lines.push(cur);
+  return lines.slice(0, maxLines);
 }
-
-// #rrggbb + alfa → rgba()
-function hexA(hex, a) {
-  const h = hex.replace("#", "");
-  const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
-  return `rgba(${r},${g},${b},${a})`;
-}
-function roundRectPath(ctx, x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
-
-// Paylaşım kartını TAMAMEN Canvas 2D ile çiz (SVG rasterize YOK → iOS Safari dahil
-// her yerde taint olmadan PNG üretir). Rozet görseli önceden üretilmiş same-origin
-// PNG (/badges/<slug>.png); logo = favicon (M) + wordmark (Path2D).
 async function badgeCardBlob(badge, dateStr, texts) {
   const W = 1080, H = 1920;
   const canvas = document.createElement("canvas");
   canvas.width = W; canvas.height = H;
   const x = canvas.getContext("2d");
-  const theme = badgeTheme(badge.name);
+  x.fillStyle = "#114956"; x.fillRect(0, 0, W, H);
 
-  // Arka plan + parıltı
-  const bg = x.createLinearGradient(0, 0, 320, H);
-  bg.addColorStop(0, "#0f2f33"); bg.addColorStop(0.55, "#0d3b3e"); bg.addColorStop(1, "#062225");
-  x.fillStyle = bg; x.fillRect(0, 0, W, H);
-  // Rozet amblemi boyutu (parıltı ve başlık buna göre konumlanır)
-  const bw = 560, bh = Math.round(bw * 1.4), bx = (W - bw) / 2, by = 495;
-
-  const glow = x.createRadialGradient(W / 2, by + bh * 0.5, 0, W / 2, by + bh * 0.5, 580);
-  glow.addColorStop(0, hexA(theme.c1, 0.3)); glow.addColorStop(1, hexA(theme.c1, 0));
-  x.fillStyle = glow; x.fillRect(0, 0, W, H);
-
-  // Başlık
+  const bw = 600, bh = 720, bx = (W - bw) / 2, by = 420;
   x.textAlign = "center";
-  try { x.letterSpacing = "14px"; } catch (_) {}
-  x.fillStyle = theme.c1; x.font = "700 40px Arial, sans-serif";
-  x.fillText(texts.unlocked, W / 2, by - 75);
+  try { x.letterSpacing = "10px"; } catch (_) {}
+  x.fillStyle = "#F4F818"; x.font = "700 40px Arial, sans-serif";
+  x.fillText(texts.unlocked, W / 2, by - 60);
   try { x.letterSpacing = "0px"; } catch (_) {}
 
-  // Rozet görseli (önceden üretilmiş PNG); yoksa temaya uygun kapsül + emoji fallback
-  const slug = BADGE_SLUG[badge.name] || slugify(badge.name);
-  let drawn = false;
-  try {
-    const img = await loadImageRobust(`/badges/${slug}.png`);
-    x.drawImage(img, bx, by, bw, bh);
-    drawn = true;
-  } catch (_) { /* emoji fallback aşağıda */ }
-  if (!drawn) {
-    x.fillStyle = "#efe4c8"; roundRectPath(x, bx - 16, by - 16, bw + 32, bh + 32, (bw + 32) * 0.42); x.fill();
-    const g = x.createLinearGradient(0, by, 0, by + bh);
-    g.addColorStop(0, theme.c1); g.addColorStop(1, theme.c2);
-    x.fillStyle = g; roundRectPath(x, bx, by, bw, bh, bw * 0.42); x.fill();
-    x.font = "240px Arial"; x.textBaseline = "middle"; x.fillStyle = "#fff";
-    x.fillText(badge.icon || "", W / 2, by + bh * 0.5); x.textBaseline = "alphabetic";
-  }
+  const img = await loadImageRobust(`${API_URL}/badge-art/${encodeURIComponent(badge.code)}`);
+  x.drawImage(img, bx, by, bw, bh);
 
-  // Metinler
-  x.fillStyle = "#ffffff"; x.font = "800 100px Arial, sans-serif";
-  x.fillText(badge.name, W / 2, by + bh + 94);
-  x.fillStyle = "#a7d8d6"; x.font = "500 44px Arial, sans-serif";
-  x.fillText(badge.description, W / 2, by + bh + 156);
-  if (dateStr) {
-    x.fillStyle = "#5f9b98"; x.font = "600 34px Arial, sans-serif";
-    x.fillText(dateStr, W / 2, by + bh + 214);
-  }
+  let y = by + bh + 110;
+  x.fillStyle = "#ffffff"; x.font = "800 92px Arial, sans-serif";
+  for (const line of wrapCanvasLines(x, badge.name, W - 160, 2)) { x.fillText(line, W / 2, y); y += 100; }
+  x.fillStyle = "#cfe3e6"; x.font = "500 42px Arial, sans-serif";
+  y += 4;
+  for (const line of wrapCanvasLines(x, badge.description, W - 200, 3)) { x.fillText(line, W / 2, y); y += 56; }
+  if (dateStr) { x.fillStyle = "#8fded6"; x.font = "600 34px Arial, sans-serif"; x.fillText(dateStr, W / 2, y + 20); }
 
-  // Tam logo: M amblemi (favicon) + wordmark (Path2D), dikey hizalı
   try {
     const mark = await loadImageRobust(`/icons/favicon.png`);
     x.drawImage(mark, LOGO_MARK_X, LOGO_MARK_Y, LOGO_MARK_SIZE, LOGO_MARK_SIZE);
@@ -1984,7 +1600,7 @@ async function badgeCardBlob(badge, dateStr, texts) {
   x.scale(sc, sc); x.fillStyle = "#ffffff";
   for (const d of MUUVLINK_LOGO_PATHS) x.fill(new Path2D(d));
   x.restore();
-  x.fillStyle = "#4f817e"; x.font = "600 32px Arial, sans-serif"; x.textAlign = "center";
+  x.fillStyle = "#8fbcc4"; x.font = "600 32px Arial, sans-serif"; x.textAlign = "center";
   x.fillText("muuvlink.app", W / 2, LOGO_URL_Y);
 
   return await new Promise((resolve, reject) =>
@@ -2035,7 +1651,7 @@ async function sharePngFile(blob, filename) {
 //     metin + link paylaşımına / panoya kopyalamaya düş.
 async function shareBadgeCard(badge, earned, dateStr, texts) {
   const pageUrl = (typeof window !== "undefined" && window.location?.origin) || "https://muuvlink.app";
-  const filename = `muuvlink-${slugify(badge.name)}.png`;
+  const filename = `muuvlink-${badge.code}.png`;
 
   let blob = null;
   try {
@@ -2311,24 +1927,24 @@ function CoverPicker({ t, value, onPick, disabled, sportLabel }) {
   );
 }
 
-function PinnedBadgesPicker({ t, earned, value, onChange, disabled }) {
-  if (!earned?.length) return null;
+function PinnedBadgesPicker({ t, earned, value, onChange, disabled, sportLabel }) {
+  const codes = (earned || []).map((e) => e.code).filter((c) => badgeText(t, c, sportLabel).description);
+  if (!codes.length) return null;
   const sel = Array.isArray(value) ? value : [];
   return (
     <div className="w-full rounded-2xl border border-slate-200 p-3.5">
       <div className="text-sm font-semibold text-slate-800">{t("profileStyle.pinnedTitle")}</div>
       <p className="text-xs text-slate-500 mt-0.5 mb-2.5">{t("profileStyle.pinnedHelp")}</p>
-      <div className="grid grid-cols-3 gap-2">
-        {earned.map((b) => {
-          const on = sel.includes(b.id);
+      <div className="max-h-72 overflow-y-auto overscroll-contain grid grid-cols-3 gap-2 p-0.5">
+        {codes.map((code) => {
+          const on = sel.includes(code);
           const full = !on && sel.length >= PINNED_BADGES_MAX;
           return (
-            <button key={b.id} type="button" disabled={disabled || full} aria-pressed={on}
-              onClick={() => onChange(on ? sel.filter((x) => x !== b.id) : [...sel, b.id])}
+            <button key={code} type="button" disabled={disabled || full} aria-pressed={on}
+              onClick={() => onChange(on ? sel.filter((x) => x !== code) : [...sel, code])}
               className={`flex flex-col items-center gap-1.5 p-2 rounded-xl border text-[11px] font-medium leading-tight text-center transition-colors disabled:opacity-40 ${on ? "border-brand-600 bg-brand-50 text-brand-900" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>
-              {/* buildBadgeSvg dikey çizer (yükseklik = 1,4 × genişlik): kutu 40 × 56 */}
-              <span className="block w-10 h-14 flex-shrink-0" aria-hidden="true" dangerouslySetInnerHTML={{ __html: buildBadgeSvg(b.name, true, 40) }} />
-              <span className="w-full break-words hyphens-auto">{b.name}</span>
+              <BadgeArt code={code} uid={`pick-${code}`} className="w-10 flex-shrink-0" />
+              <span className="w-full break-words hyphens-auto">{badgeText(t, code, sportLabel).name}</span>
             </button>
           );
         })}
@@ -2758,7 +2374,6 @@ export default function Muuvlink() {
   const [myTeamTrainings, setMyTeamTrainings] = useState([]);
   const [myTeams, setMyTeams] = useState([]);
   const [notifications, setNotifications] = useState([]);
-  const [badges, setBadges] = useState([]);
   const [userBadges, setUserBadges] = useState([]);
   const [userStats, setUserStats] = useState(null);
   const [activityData, setActivityData] = useState([]);
@@ -3177,7 +2792,6 @@ export default function Muuvlink() {
     }
     fetchTrainings();
     fetchTeams();
-    fetchBadges();
 
     // Kaydedilmiş konum varsa yükle (GPS izni istemez)
     const savedLoc = localStorage.getItem("userLocation");
@@ -5593,27 +5207,15 @@ export default function Muuvlink() {
     }
   };
 
-  const fetchBadges = async () => {
-    try {
-      const response = await fetch(`${API_URL}/badges`);
-      if (response.ok) {
-        const data = await response.json();
-        setBadges(data.badges || []);
-      }
-    } catch (error) {
-      console.error("Fetch badges error:", error);
-    }
-  };
-
   const fetchUserBadges = async (token, userId) => {
     try {
-      const response = await fetch(`${API_URL}/users/${userId}/stats`, {
+      const response = await fetch(`${API_URL}/users/me/badges`, {
         headers: { Authorization: `Bearer ${token}` },
       });
 
       if (response.ok) {
         const data = await response.json();
-        setUserBadges(data.stats.badges || []);
+        setUserBadges(data.earned || []);
       }
     } catch (error) {
       console.error("Fetch user badges error:", error);
@@ -5983,7 +5585,7 @@ export default function Muuvlink() {
 
   const handleShareBadge = async (badge, earned) => {
     if (sharingBadge) return;
-    setSharingBadge(badge.id);
+    setSharingBadge(badge.code);
     const texts = {
       unlocked: t("badges.unlocked"),
       shareText: t("badges.shareText").replace("{name}", badge.name),
@@ -5994,77 +5596,6 @@ export default function Muuvlink() {
     if (res === "downloaded") showToast(t("badges.shareDownloaded"), "success");
     else if (res === "copied") showToast(t("badges.shareCopied"), "success");
     else if (res === "failed") showToast(t("badges.shareFailed"), "error");
-  };
-
-  const BadgeCard = ({ badge, earned }) => {
-    // training_count rozetleri için ilerleme (canlı veri: userStats.total_trainings)
-    const done = Number(userStats?.total_trainings || 0);
-    const showProgress = !earned && badge.requirement_type === "training_count" && badge.requirement_value > 0;
-    const pct = showProgress ? Math.min(100, Math.round((done / badge.requirement_value) * 100)) : 0;
-    const svg = buildBadgeSvg(badge.name, !!earned, 150);
-    const busy = sharingBadge === badge.id;
-
-    return (
-      <div className={`relative rounded-3xl p-5 border transition-all duration-300 overflow-hidden group flex flex-col items-center text-center ${
-        earned
-          ? "border-slate-200/70 bg-white hover:shadow-xl hover:-translate-y-1"
-          : "border-slate-100 bg-slate-50/60"
-      }`}>
-        {earned && (
-          <div className="absolute inset-x-0 -top-16 h-32 pointer-events-none opacity-70"
-            style={{background:`radial-gradient(ellipse at center,${badgeTheme(badge.name).c1}22 0%,transparent 70%)`}}/>
-        )}
-
-        {/* Rozet amblemi */}
-        <div className={`relative w-[130px] mb-3 transition-transform duration-300 ${earned ? "group-hover:scale-[1.05]" : ""}`}
-          style={earned ? {filter:"drop-shadow(0 10px 18px rgba(15,42,50,0.18))"} : {}}
-          dangerouslySetInnerHTML={{ __html: svg }}/>
-
-        <h3 className={`font-bold text-sm mb-1 ${earned ? "text-slate-800" : "text-slate-500"}`}>{badge.name}</h3>
-        <p className={`text-xs leading-relaxed mb-3 ${earned ? "text-slate-500" : "text-slate-500"}`}>{badge.description}</p>
-
-        {/* Kazanıldı: tarih + paylaş */}
-        {earned && (
-          <div className="mt-auto w-full flex flex-col items-center gap-2">
-            {badge.earned_at && (
-              <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider"
-                style={{background:`${badgeTheme(badge.name).c1}1f`, color:badgeTheme(badge.name).c2}}>
-                <CheckCircle className="w-2.5 h-2.5"/> {fmtDateShort(badge.earned_at)}
-              </div>
-            )}
-            <button
-              onClick={() => handleShareBadge(badge, earned)}
-              disabled={busy}
-              className="inline-flex items-center justify-center gap-1.5 w-full px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 active:scale-[0.98] transition disabled:opacity-60">
-              {busy
-                ? <><Loader2 className="w-3.5 h-3.5 animate-spin"/> {t("badges.sharing")}</>
-                : <><Share2 className="w-3.5 h-3.5"/> {t("common.share")}</>}
-            </button>
-          </div>
-        )}
-
-        {/* Kilitli: ilerleme veya durum */}
-        {!earned && (
-          <div className="mt-auto w-full">
-            {showProgress ? (
-              <>
-                <div className="h-1.5 bg-slate-200 rounded-full overflow-hidden">
-                  <div className="h-full rounded-full"
-                    style={{width:`${pct}%`, background:badgeTheme(badge.name).c1}}/>
-                </div>
-                <div className="mt-1.5 text-[10px] font-semibold text-slate-500 tabular-nums">
-                  {done}/{badge.requirement_value}
-                </div>
-              </>
-            ) : (
-              <div className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-500 uppercase tracking-wider">
-                <Lock className="w-2.5 h-2.5"/> {t("badges.notEarned")}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-    );
   };
 
   // ── TAKİM ETKİNLİKLERİ — Leisure Club Activities stili ──
@@ -6632,14 +6163,14 @@ export default function Muuvlink() {
                 <h1 className="font-display font-bold text-brand-900" style={{fontSize:"2rem", letterSpacing:"-0.01em"}}>{user?.name}</h1>
                 <p className="text-slate-500 text-sm mt-0.5">{user?.email}</p>
                 {(() => {
-                  const pinned = (user?.pinned_badges || []).map((id) => userBadges.find((b) => b.id === id)).filter(Boolean);
+                  const pinned = (user?.pinned_badges || []).filter((c) => userBadges.some((b) => b.code === c) && badgeText(t, c, sportLabel).description);
                   if (!pinned.length) return null;
                   return (
                     <div className="mt-2 flex flex-wrap gap-1.5" aria-label={t("profileStyle.pinnedTitle")}>
-                      {pinned.map((b) => (
-                        <span key={b.id} className="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full bg-white border border-brand-100 text-xs font-semibold text-slate-700">
-                          <span className="block w-5 h-7 flex-shrink-0" aria-hidden="true" dangerouslySetInnerHTML={{ __html: buildBadgeSvg(b.name, true, 20) }} />
-                          {b.name}
+                      {pinned.map((code) => (
+                        <span key={code} className="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full bg-white border border-brand-100 text-xs font-semibold text-slate-700">
+                          <BadgeArt code={code} uid={`pf-${code}`} className="w-5 flex-shrink-0" />
+                          {badgeText(t, code, sportLabel).name}
                         </span>
                       ))}
                     </div>
@@ -7568,124 +7099,6 @@ export default function Muuvlink() {
     );
   };
 
-  const BadgesPage = () => {
-    // Kazanılan tarihleri rozetlere iliştir, kazanılan/kilitli olarak ayır
-    const merged = badges.map((b) => {
-      const ub = userBadges.find((x) => x.id === b.id);
-      return { ...b, earned: !!ub, earned_at: ub?.earned_at };
-    });
-    const earnedList = merged.filter((b) => b.earned);
-    const lockedList = merged.filter((b) => !b.earned);
-    const done = Number(userStats?.total_trainings || 0);
-    // Sıradaki rozet: ilerlemesi en yüksek kilitli etkinlik rozeti, yoksa ilk kilitli
-    const nextBadge = lockedList
-      .filter((b) => b.requirement_type === "training_count" && b.requirement_value > 0)
-      .map((b) => ({ b, ratio: done / b.requirement_value }))
-      .sort((a, z) => z.ratio - a.ratio)[0]?.b || lockedList[0];
-    const pctAll = badges.length > 0 ? Math.round((earnedList.length / badges.length) * 100) : 0;
-
-    return (
-    <div className="min-h-screen min-h-svh bg-slate-50">
-      {/* ── Light green header ── */}
-      <div className="relative overflow-hidden" style={{background:"#e6f7f5"}}>
-        <div className="absolute inset-0 opacity-[0.04] pointer-events-none"
-          style={{backgroundImage:"linear-gradient(rgba(0,0,0,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(0,0,0,.04) 1px,transparent 1px)", backgroundSize:"50px 50px"}}/>
-        <div className="absolute inset-0 pointer-events-none"
-          style={{background:"radial-gradient(ellipse at center,rgba(17,73,86,0.08) 0%,transparent 65%)"}}/>
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-8 py-12">
-          <button data-hover="own" onClick={() => setCurrentPage("profile")}
-            className="flex items-center gap-2 text-sm font-semibold mb-6 transition-colors"
-            style={{color:"#0e3c47"}}
-            onPointerEnter={e => { if (e.pointerType !== "mouse") return; e.currentTarget.style.color="#0b2f38" }}
-            onPointerLeave={e => { if (e.pointerType !== "mouse") return; e.currentTarget.style.color="#0e3c47" }}>
-            <ArrowLeft className="w-4 h-4"/> {t("common.back")}
-          </button>
-          <div className="flex items-end justify-between gap-6">
-            <div>
-              <span className="text-xs font-semibold tracking-[0.35em] text-brand-600 uppercase block mb-3">{t("badges.pageTitle")}</span>
-              <h1 className="text-5xl md:text-6xl font-semibold text-brand-900 tracking-tighter leading-none">{t("badges.pageTitle")}</h1>
-              <p className="text-brand-700 mt-3 text-base">{t("badges.pageSubtitle")}</p>
-            </div>
-            {/* Progress summary */}
-            <div className="hidden md:flex items-center gap-4 pb-1">
-              <div className="text-right">
-                <div className="text-4xl font-semibold text-brand-700">{earnedList.length}<span className="text-brand-500 text-2xl">/{badges.length}</span></div>
-                <div className="text-xs text-brand-600 font-semibold uppercase tracking-wider mt-1">{t("badges.earned")}</div>
-              </div>
-              <div className="w-14 h-14 rounded-2xl flex items-center justify-center"
-                style={{background:"rgba(17,73,86,0.12)", border:"1px solid rgba(17,73,86,0.25)"}}>
-                <Trophy className="w-7 h-7 text-brand-600"/>
-              </div>
-            </div>
-          </div>
-          {/* Progress bar */}
-          <div className="mt-8 max-w-md">
-            <div className="flex justify-between text-xs font-medium text-brand-700 mb-2">
-              <span>{t("badges.progress")}</span>
-              <span style={{color:"#0e3c47"}}>{pctAll}%</span>
-            </div>
-            <div className="h-1.5 bg-brand-100 rounded-full overflow-hidden">
-              <div className="h-full rounded-full transition-all duration-700"
-                style={{width:`${pctAll}%`, background:"#114956"}}/>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-8 py-10 space-y-10">
-        {/* ── Sıradaki rozet çağrısı ── */}
-        {nextBadge && (
-          <div className="relative rounded-3xl overflow-hidden border border-slate-200/70 bg-white p-5 sm:p-6 flex items-center gap-5">
-            <div className="absolute inset-y-0 right-0 w-1/2 pointer-events-none opacity-60"
-              style={{background:`radial-gradient(ellipse at right,${badgeTheme(nextBadge.name).c1}18 0%,transparent 70%)`}}/>
-            <div className="relative w-[86px] flex-shrink-0"
-              dangerouslySetInnerHTML={{ __html: buildBadgeSvg(nextBadge.name, false, 86) }}/>
-            <div className="relative min-w-0 flex-1">
-              <span className="text-[11px] font-bold tracking-[0.2em] uppercase" style={{color:badgeTheme(nextBadge.name).c2}}>{t("badges.nextUp")}</span>
-              <h3 className="text-lg font-bold text-slate-800 mt-0.5">{nextBadge.name}</h3>
-              <p className="text-sm text-slate-500 mb-2.5">{nextBadge.description}</p>
-              {nextBadge.requirement_type === "training_count" && nextBadge.requirement_value > 0 && (
-                <div className="max-w-sm">
-                  <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                    <div className="h-full rounded-full"
-                      style={{width:`${Math.min(100, Math.round((done/nextBadge.requirement_value)*100))}%`, background:badgeTheme(nextBadge.name).c1}}/>
-                  </div>
-                  <div className="mt-1.5 text-xs font-semibold text-slate-500 tabular-nums">{done}/{nextBadge.requirement_value}</div>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* ── Kazanılan rozetler ── */}
-        {earnedList.length > 0 && (
-          <section>
-            <div className="flex items-center gap-2 mb-4">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500">{t("badges.earnedSection")}</h2>
-              <span className="text-xs font-semibold text-brand-600 bg-brand-50 rounded-full px-2 py-0.5">{earnedList.length}</span>
-            </div>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-              {earnedList.map((badge) => <BadgeCard key={badge.id} badge={badge} earned={true}/>)}
-            </div>
-          </section>
-        )}
-
-        {/* ── Kilitli rozetler ── */}
-        {lockedList.length > 0 && (
-          <section>
-            <div className="flex items-center gap-2 mb-4">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500">{t("badges.lockedSection")}</h2>
-              <span className="text-xs font-semibold text-slate-500 bg-slate-100 rounded-full px-2 py-0.5">{lockedList.length}</span>
-            </div>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-              {lockedList.map((badge) => <BadgeCard key={badge.id} badge={badge} earned={false}/>)}
-            </div>
-          </section>
-        )}
-      </div>
-    </div>
-    );
-  };
   const TrainingDetailPage = () => {
     // Not: buraya hook'lardan önce koşullu return KONULMAZ (PageHost). selectedTraining
     // kontrolü çağrı yerinde; anahtar etkinlik id'si, başka etkinliğe geçince form tazelenir.
@@ -10259,7 +9672,7 @@ export default function Muuvlink() {
                   </div>
                 </div>
                 <CoverPicker t={t} value={user?.profile_cover} disabled={styleSaving} sportLabel={sportLabel} onPick={(c) => saveProfileStyle({ cover: c })} />
-                <PinnedBadgesPicker t={t} earned={userBadges} value={user?.pinned_badges} disabled={styleSaving}
+                <PinnedBadgesPicker t={t} earned={userBadges} value={user?.pinned_badges} disabled={styleSaving} sportLabel={sportLabel}
                   onChange={(ids) => saveProfileStyle({ pinned_badges: ids })} />
               </div>
 
@@ -11550,7 +10963,12 @@ ${legalWearableHtml(5)}
       {currentPage === "profile" && <ProfilePage />}
       {currentPage === "trainings" && <TrainingsPage />}
       {currentPage === "teams" && <TeamsPage />}
-      {currentPage === "badges" && <BadgesPage />}
+      {currentPage === "badges" && (
+        <BadgesView t={t} apiUrl={API_URL} token={user ? localStorage.getItem("token") : null} sportLabel={sportLabel} fmtDate={fmtDateShort}
+          onBack={() => setCurrentPage("profile")} onShare={(b) => handleShareBadge(b, true)} sharingCode={sharingBadge}
+          onEarnedChange={setUserBadges} showToast={showToast}
+          onLogin={() => { setAuthMode("login"); setIsAuthModalOpen(true); }} />
+      )}
       {currentPage === "training-detail" && selectedTraining && <PageHost key={`training-detail-${selectedTraining.id}`} render={TrainingDetailPage} />}
       {currentPage === "team-detail" && selectedTeam && <PageHost key="team-detail" render={TeamDetailPage} />}
       {currentPage === "create-training" && <PageHost key="create-training" render={CreateTrainingPage} />}
