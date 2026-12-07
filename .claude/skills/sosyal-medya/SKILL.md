@@ -181,6 +181,12 @@ sağ üst/sol alttaki hesabın @muuvlink olduğunu kontrol et; değilse Melih ge
   "Planı düzenle" › saat kutusu Backspace + rakam rakam › Güncelle. **TikTok planlı gönderiyi
   düzenletmiyor:** aynı video+metin+kapakla yeni saate yeniden planla, listede ikisini gördükten sonra
   eskisini "…" › Sil. Sırayı bozma: önce yenisi, sonra silme (arada boşluk kalmasın).
+- **X'te odak doğrulanmadan YAZMA** (7.12.2026): koordinatla tıklama metin kutusuna odak vermeyebilir; yazılan harfler
+  X kısayolu olur (sayfa Keşfet'e gitti; denetimde yan etki çıkmadı). Sıra: `find` ile metin kutusu ref'i → ref ile tıkla →
+  JS `document.activeElement.getAttribute('data-testid') === 'tweetTextarea_0'` → sonra yaz.
+- **Threads yeni gönderi planlama saati** (7.12.2026): saat kutusu rakam kabul etmiyor; kutuya tıkla, ↓ tuşu saati ARTIRIR
+  (↑ azaltır). Açılışta 23:00 gelir → ↓ 11 kez = 10:00. Değeri JS ile `input[type=text]`'ten kontrol et; Bitti'den sonra
+  üstteki "… itibarıyla paylaşılacak" satırı doğrulama.
 - **Gönderi istatistiği (Business Suite):** Facebook "Erişim" ölçümü 31 Ekim 2026'da kalktı, yerine "Görüntüleyenler"
   (içeriği gören benzersiz Meta hesabı sayısı; Meta'nın cevabı, Melih iletti). Rapor ve karşılaştırmada bu kullanılır;
   31 Ekim öncesi "Erişim" sayılarıyla bire bir kıyaslanmaz.
