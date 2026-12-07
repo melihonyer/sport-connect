@@ -8187,7 +8187,20 @@ app.post('/api/users/me/badges/collect', authenticateToken, async (req, res) => 
 
 // Rozet görseli PNG (paylaşım kartı tuvali aynı kökenden okusun diye). Uzantı YOK: nginx'in statik
 // dosya kuralı uzantılı adresi yakalıyor (hazır çizim önizlemesindeki ders).
+// Amblemler frontend deploy'uyla dist/badges/emb/'e gelir (yerelde public/); librsvg dış adres çekmediği için data: URI.
 const badgeArtCache = new Map();
+const badgeEmbCache = new Map();
+const badgeEmbHref = (key) => {
+  if (!badgeEmbCache.has(key)) {
+    let uri = '';
+    for (const dir of ['dist', 'public']) {
+      try { uri = 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, '..', dir, 'badges', 'emb', `${key}.png`)).toString('base64'); break; } catch (_) {}
+    }
+    if (!uri) console.error('[Rozet] amblem dosyası yok:', key);
+    badgeEmbCache.set(key, uri);
+  }
+  return badgeEmbCache.get(key);
+};
 app.get('/api/badge-art/:code', async (req, res) => {
   try {
     const { BADGE_BY_CODE, badgeSvgByCode } = await badgeArtP;
@@ -8195,7 +8208,7 @@ app.get('/api/badge-art/:code', async (req, res) => {
     if (!BADGE_BY_CODE[code]) return res.status(404).end();
     let png = badgeArtCache.get(code);
     if (!png) {
-      png = await sharp(Buffer.from(badgeSvgByCode(code, 'p')), { density: 300 }).resize(600).png().toBuffer();
+      png = await sharp(Buffer.from(badgeSvgByCode(code, 'p', undefined, { embHref: badgeEmbHref })), { density: 300 }).resize(600).png().toBuffer();
       if (badgeArtCache.size < 200) badgeArtCache.set(code, png);
     }
     res.set('Content-Type', 'image/png');

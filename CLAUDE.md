@@ -782,11 +782,16 @@ seviye I/II/III ya da tek seferlik. Önerilen sayfa ve metinler Melih'in onayıy
   ölçü `metric`, eşikler), rozetler (`BADGES`), çizim (`badgeSvg`). Site Vite ile, backend `import('./badgeArt.mjs')` ile
   okur; **backend deploy'unda bu dosya da scp edilir**. Rozet KODLARI değişmez (`duzenli-2`, `sp-kosu-1`, `kurucu`): DB'de
   ve `users.pinned_badges` (TEXT[]) içinde duruyor. Branş ailesi `sp-<ascii>`; yeni branş eklenirse buraya da eklenir.
-- **Çizim (5 Aralık 2026, 2. tur, Melih onayladı):** ilk sürüm (hepsi aynı degradeli kalkan, roma rakamı) "eski tarz" bulundu.
-  Artık degrade YOK: düz renkli çıkartma (beyaz kesim kenarı + düz gölge). Her ailenin kendi silüeti, renkleri ve küçük sahnesi
-  (`FAM`), branşlar kurdeleli madalya + sporun sahnesi (`SPORT_SCENE`). Seviye çerçeve renginden: bronz / gümüş / altın (altında
-  arkada ışın), altta eşik sayısı; tek seferlik Deep Teal + sarı yıldız hapı. Oran 252×262. Kilitli hal SVG'de değil, CSS gri.
-  İkonlar lucide + branşta `sportStyle.jsx`'in Material yolları (orada değişirse kopyalanır). Yeni aile → `FAM`'a da eklenir.
+- **Çizim (7 Aralık 2026, 3. tur, Melih onayladı — "MyWhoosh gibi"):** 2. turun elle çizilmiş sahneleri bırakıldı (insan
+  figürü, yıldız parıltısı, çizgi efektleri, "çocukça" bulundu). Her rozet: ailenin silüetinde yüzeyli çerçeve (`FAM`, `FRAME_SHAPE`;
+  branşta `SPORT_SHAPES`) + içinde TEK, iri, yüzeyli, tek renkli amblem + amblem renginin açık tonlarında halkalı zemin. Amblemler
+  Envato (Seedream) ile üretildi, zemin yerelde temizlendi: `public/badges/emb/<aile anahtarı>.png` (320 px, 37 dosya; branşta
+  `sp-<slug>`), boyutları `EMB_SIZE`'da. Kaynaklar `images/stok/rozet-kaynak-<ad>-emblem.png` (git'te yok). Seviye: 1 düz, 2 gümüş,
+  3 altın çerçeve + taç; altta kurdele + eşik sayısı, tek seferlikte sarı yıldız. Oran **240×278** (viewBox `0 -34 240 278`, taç payı).
+  Işık yalnız kenarda yumuşak hale (feGaussianBlur); degrade dolgu yok. Kilitli hal CSS gri. Sitede amblem `/badges/emb/..?v=EMB_VERSION`
+  (dosya değişirse artır); sunucu PNG üretirken (`/api/badge-art`) `embHref` ile data: URI verir — dosyayı `dist/badges/emb`'den okur,
+  yani **amblem değişince önce frontend deploy**. Amblemi olmayan yeni aile ikon yedeğine düşer; yeni aile → `FAM` + amblem + `EMB_SIZE`.
+  Denenip bırakılan: elle kodlanmış nesneler, 3B render, jenerik spor grafikleri.
 - Sayım `badgeMetrics` (backend): yalnız **tamamlanmış** (başlama saati geçmiş) etkinlikler; Erkenci < 08:00 yerel saat,
   Gezgin 25 km kümeleme, Seri üst üste hafta, Ev Sahibi = açtığın biten etkinliklere başkalarının katılımı, Davetçi =
   `users.invited_by` (kayıtta bekleyen ilk takım/etkinlik davetinin sahibi; 5 Aralık öncesi davetler bilinmiyor),
@@ -801,7 +806,7 @@ seviye I/II/III ya da tek seferlik. Önerilen sayfa ve metinler Melih'in onayıy
   `badges.cat/sort/collect…`, branşta `sportDesc/sportFirst` + `sports.*` (7 dil). **Roma rakamı yok** (Melih: "1 2 3 demek komik"):
   her seviyenin kendi adı `badges.f.<aile>.l1–l3` (Isınma Turu · Rutin Oturdu · Yüzler Kulübü), branşta `badges.sportL1–L3`
   ({sport}: İlk Koşu · Koşu Tutkunu · Koşu Ustası). Her dilde o dile özgü ad, çeviri değil; es/fr/it cinsiyetsiz kurulu.
-- Paylaşım kartı `badgeCardBlob` (Deep Teal, sarı "Rozet kazanıldı" hapı, büyük rozet, ad + sarı çizgi + açıklama): rozet görseli `GET /api/badge-art/<kod>` (sharp PNG, **uzantısız** — nginx statik kuralı).
+- Paylaşım kartı `badgeCardBlob` (Deep Teal, sarı "Rozet kazanıldı" hapı, büyük rozet, ad + sarı çizgi + açıklama): rozet görseli `GET /api/badge-art/<kod>?v=3` (sharp PNG, **uzantısız** — nginx statik kuralı; çizim değişince `v` artırılır, 1 gün önbellek).
 - Öne çıkan rozetler kodla, en çok 3, yalnız kazanılmış (sunucu `user_badge_awards`'tan bakar).
 - **Taşıma** bir kez (`app_settings` `badges_v2`): eski `user_badges` → yeni kodlar ALINMIŞ olarak; sonra herkes sessizce
   sayıldı. 5 Aralık 2026: 267 eski satır, 358 kişiye 600 yeni rozet, bildirim 0. Eski `badges`/`user_badges` tabloları

@@ -86,168 +86,196 @@ export const BADGE_GLYPHS = {
   "sport:Diğer": {"type":"fill","color":"#114956","d":"M440-200q-101 0-170.5-69.5T200-440q0-11 1-23t3-21q-5 2-12 3t-12 1q-44 0-72-28t-28-72q0-44 28-72t72-28q31 0 57 18.5t37 46.5q31-28 74.5-46.5T441-680h409q13 0 21.5 8.5T880-650v60q0 13-8.5 21.5T850-560H680v120q0 101-69.5 170.5T440-200ZM180-540q18 0 29-11t11-29q0-18-11-29t-29-11q-18 0-29 11t-11 29q0 18 11 29t29 11Zm260 240q60 0 100-40t40-100q0-60-40-100t-100-40q-60 0-100 40t-40 100q0 60 40 100t100 40Zm0-60q33 0 56.5-23.5T520-440q0-33-23.5-56.5T440-520q-33 0-56.5 23.5T360-440q0 33 23.5 56.5T440-360Zm0-80Z"},
 };
 
-// ── Çizim (5 Aralık 2026, Melih onayladı; 2. tur). Degrade YOK: düz renkler, beyaz kesim kenarı, düz gölge
-// (çıkartma gibi). Her aile kendi silüeti + renk dünyası + küçük sahne + büyük ikon (FAM); branşlar kurdeleli
-// madalya, zemin o sporun sahnesi (SPORT_SCENE). Seviye çerçeve renginden: bronz / gümüş / altın (altında
-// arkada ışın); altta eşik sayısı. Tek seferlik: Deep Teal çerçeve + sarı yıldız hapı. Yeni aile → FAM'a da eklenir.
-const C = 120, CY = 116; // merkez
-const P = (pts) => "M" + pts.map((p) => p.map((v) => v.toFixed(1)).join(" ")).join(" L") + " Z";
-const poly = (n, r, rot = -90, cx = C, cy = CY) =>
-  Array.from({ length: n }, (_, i) => { const a = ((rot + (360 / n) * i) * Math.PI) / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; });
+// ── Çizim (7 Aralık 2026, Melih onayladı; 3. tur, "MyWhoosh gibi"). Her rozet: ailenin silüetinde yüzeyli çerçeve,
+// içinde TEK, iri, yüzeyli amblem (Envato ile üretildi, zemini temizlendi; public/badges/emb/<aile>.png, 320 px) ve
+// amblemin renginin açık tonlarında halkalı zemin. Seviye çerçeveden: 1 düz, 2 gümüş, 3 altın + taç; altta kurdele
+// ve eşik sayısı, tek seferlikte sarı yıldız. Kişi figürü, yıldız parıltısı, degrade dolgu YOK; ışık yalnız kenarda
+// yumuşak hale. Oran 240×278 (viewBox 0 -34 240 278). Yeni aile → FAM'a satır + public/badges/emb/<key>.png + EMB_SIZE.
+// Kaynak görseller images/stok/rozet-kaynak-<ad>-emblem.png (git'te yok).
+const CX = 120, CY = 120, R = 104;
+const hx = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const toHex = (r) => "#" + r.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
+const mix = (a, b, t) => { const A = hx(a), B = hx(b); return toHex(A.map((v, i) => v + (B[i] - v) * t)); };
+const toHsl = (h) => { let [r, g, b] = hx(h).map((v) => v / 255); const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; let hh = 0, ss = 0;
+  if (mx !== mn) { const d = mx - mn; ss = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn); hh = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; hh *= 60; } return [hh, ss, l]; };
+const fromHsl = (h, s2, l) => { h = ((h % 360) + 360) % 360; const c = (1 - Math.abs(2 * l - 1)) * s2, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = l - c / 2;
+  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x]; return toHex([r, g, b].map((v) => (v + m) * 255)); };
+const vivid = (h, ds = 0.18, dl = 0) => { const [a, b2, c] = toHsl(h); return fromHsl(a, Math.min(1, b2 + ds), Math.max(0, Math.min(1, c + dl))); };
+const shift = (h, dh, l) => { const [a, b2] = toHsl(h); return fromHsl(a + dh, Math.min(1, b2 + 0.25), l); };
+const lum = (h) => { const [r, g, b] = hx(h); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
+const ngon = (n, rot = -90, r = 1, sy = 1) => Array.from({ length: n }, (_, i) => { const a = ((rot + (360 / n) * i) * Math.PI) / 180; return [r * Math.cos(a), r * Math.sin(a) * sy]; });
+const star = (n, r1, r2, rot = -90) => Array.from({ length: n * 2 }, (_, i) => { const a = ((rot + (180 / n) * i) * Math.PI) / 180, r = i % 2 ? r2 : r1; return [r * Math.cos(a), r * Math.sin(a)]; });
 
-// ── Silüetler: k = içe kayma ──
+// Silüetler: nokta listesi (merkez 0,0; ~[-1,1]) + ikon yedeği için gy/gs.
 const SHAPES = {
-  circle: (k) => { const r = 94 - k; return `M${C - r} ${CY} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0 Z`; },
-  hex: (k) => P(poly(6, 100 - k * 1.12, -90)),
-  oct: (k) => P(poly(8, 99 - k * 1.08, -67.5)),
-  shield: (k) => `M${C} ${20 + k} L${206 - k} ${44 + k * 0.7} L${206 - k} ${118} Q${206 - k} ${180 - k * 0.3} ${C} ${216 - k * 1.2} Q${34 + k} ${180 - k * 0.3} ${34 + k} 118 L${34 + k} ${44 + k * 0.7} Z`,
-  tile: (k) => { const s = 88 - k, r = 30 - k * 0.6; return `M${C - s + r} ${CY - s} H${C + s - r} Q${C + s} ${CY - s} ${C + s} ${CY - s + r} V${CY + s - r} Q${C + s} ${CY + s} ${C + s - r} ${CY + s} H${C - s + r} Q${C - s} ${CY + s} ${C - s} ${CY + s - r} V${CY - s + r} Q${C - s} ${CY - s} ${C - s + r} ${CY - s} Z`; },
-  arch: (k) => { const w = 84 - k, top = 24 + k, bot = 208 - k; return `M${C - w} ${bot - 18} V${top + w} A${w} ${w} 0 0 1 ${C + w} ${top + w} V${bot - 18} Q${C + w} ${bot} ${C + w - 18} ${bot} H${C - w + 18} Q${C - w} ${bot} ${C - w} ${bot - 18} Z`; },
-  house: (k) => `M${C} ${18 + k * 1.3} L${210 - k} ${92 + k * 0.3} V${200 - k} Q${210 - k} ${212 - k} ${198 - k} ${212 - k} H${42 + k} Q${30 + k} ${212 - k} ${30 + k} ${200 - k} V${92 + k * 0.3} Z`,
-  burst: (k) => P(Array.from({ length: 28 }, (_, i) => { const r = (i % 2 ? 86 : 100) - k; const a = ((-90 + (360 / 28) * i) * Math.PI) / 180; return [C + r * Math.cos(a), CY + r * Math.sin(a)]; })),
-  diamond: (k) => { const r = 104 - k * 1.35, q = 16; return `M${C} ${CY - r + q} Q${C} ${CY - r} ${C + q * 0.7} ${CY - r + q * 0.7} L${C + r - q * 0.7} ${CY - q * 0.7} Q${C + r} ${CY} ${C + r - q * 0.7} ${CY + q * 0.7} L${C + q * 0.7} ${CY + r - q * 0.7} Q${C} ${CY + r} ${C - q * 0.7} ${CY + r - q * 0.7} L${C - r + q * 0.7} ${CY + q * 0.7} Q${C - r} ${CY} ${C - r + q * 0.7} ${CY - q * 0.7} L${C - q * 0.7} ${CY - r + q * 0.7} Q${C} ${CY - r} ${C} ${CY - r + q} Z`; },
-  bubble: (k) => { const r = 86 - k; return `M${C + r} ${CY - 6} A${r} ${r} 0 1 0 ${C - r * 0.62} ${CY - 6 + r * 0.78} L${C - r * 0.86 + k * 0.4} ${CY + r + 14 - k * 1.2} L${C - r * 0.18} ${CY - 6 + r * 0.98} A${r} ${r} 0 0 0 ${C + r} ${CY - 6} Z`; },
-  pennant: (k) => `M${40 + k} ${22 + k} H${200 - k} V${206 - k * 1.3} L${C} ${172 - k * 0.2} L${40 + k} ${206 - k * 1.3} Z`,
-  star: (k) => P(Array.from({ length: 10 }, (_, i) => { const r = (i % 2 ? 58 : 106) - k * (i % 2 ? 0.7 : 1.5); const a = ((-90 + 36 * i) * Math.PI) / 180; return [C + r * Math.cos(a), CY + 8 + r * Math.sin(a)]; })),
-  ticket: (k) => { const x0 = 30 + k, x1 = 210 - k, y0 = 40 + k, y1 = 192 - k, n = 16 - k * 0.4; return `M${x0 + 12} ${y0} H${x1 - 12} Q${x1} ${y0} ${x1} ${y0 + 12} V${CY - n} A${n} ${n} 0 0 0 ${x1} ${CY + n} V${y1 - 12} Q${x1} ${y1} ${x1 - 12} ${y1} H${x0 + 12} Q${x0} ${y1} ${x0} ${y1 - 12} V${CY + n} A${n} ${n} 0 0 0 ${x0} ${CY - n} V${y0 + 12} Q${x0} ${y0} ${x0 + 12} ${y0} Z`; },
-  scallop: (k) => { const n = 16, R = 90 - k, b = 8; let d = ""; for (let i = 0; i < n; i++) { const a0 = (2 * Math.PI * i) / n, a1 = (2 * Math.PI * (i + 1)) / n, am = (a0 + a1) / 2; const p0 = [C + R * Math.cos(a0), CY + R * Math.sin(a0)], p1 = [C + R * Math.cos(a1), CY + R * Math.sin(a1)], pm = [C + (R + b * 2) * Math.cos(am), CY + (R + b * 2) * Math.sin(am)]; d += (i ? " Q" : `M${p0[0].toFixed(1)} ${p0[1].toFixed(1)} Q`) + `${pm[0].toFixed(1)} ${pm[1].toFixed(1)} ${p1[0].toFixed(1)} ${p1[1].toFixed(1)}`; } return d + " Z"; },
-  card: (k) => { const x0 = 46 + k, x1 = 194 - k, y0 = 18 + k, y1 = 214 - k, r = 22 - k * 0.5; return `M${x0 + r} ${y0} H${x1 - r} Q${x1} ${y0} ${x1} ${y0 + r} V${y1 - r} Q${x1} ${y1} ${x1 - r} ${y1} H${x0 + r} Q${x0} ${y1} ${x0} ${y1 - r} V${y0 + r} Q${x0} ${y0} ${x0 + r} ${y0} Z`; },
-  dome: (k) => { const r = 100 - k; return `M${C - r} ${158 - k * 0.2} A${r} ${r} 0 0 1 ${C + r} ${158 - k * 0.2} V${186 - k} Q${C + r} ${204 - k} ${C + r - 18} ${204 - k} H${C - r + 18} Q${C - r} ${204 - k} ${C - r} ${186 - k} Z`; },
-  stadium: (k) => { const rx = 104 - k, ry = 84 - k; return `M${C - rx} ${CY} a${rx} ${ry} 0 1 0 ${2 * rx} 0 a${rx} ${ry} 0 1 0 ${-2 * rx} 0 Z`; },
-  medal: (k) => { const r = 82 - k; return `M${C - r} ${CY + 18} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0 Z`; },
+  hex: { pts: ngon(6), gs: 1 },
+  hexWide: { pts: ngon(6, 0, 1, 0.9), gs: 0.95 },
+  oct: { pts: ngon(8, -67.5), gs: 1.02 },
+  round: { pts: ngon(16, -90, 0.96), gs: 1 },
+  deca: { pts: ngon(10, -90, 0.97), gs: 1 },
+  pent: { pts: ngon(5, -90, 1.02).map(([x, y]) => [x, y + 0.08]), gy: 0.12, gs: 0.85 },
+  diamond: { pts: [[0, -1.04], [0.92, 0], [0, 1.04], [-0.92, 0]], gs: 0.8 },
+  kite: { pts: [[0, -1.05], [0.78, -0.25], [0.5, 0.62], [0, 1.02], [-0.5, 0.62], [-0.78, -0.25]], gy: -0.06, gs: 0.82 },
+  square: { pts: [[-0.62, -0.88], [0.62, -0.88], [0.88, -0.62], [0.88, 0.62], [0.62, 0.88], [-0.62, 0.88], [-0.88, 0.62], [-0.88, -0.62]], gs: 1 },
+  card: { pts: [[-0.5, -0.98], [0.5, -0.98], [0.74, -0.74], [0.74, 0.74], [0.5, 0.98], [-0.5, 0.98], [-0.74, 0.74], [-0.74, -0.74]], gs: 0.9 },
+  shield: { pts: [[0, -0.98], [0.86, -0.7], [0.86, 0.1], [0.5, 0.68], [0, 1.02], [-0.5, 0.68], [-0.86, 0.1], [-0.86, -0.7]], gy: -0.04, gs: 0.95 },
+  crest: { pts: [[-0.86, -0.92], [-0.3, -0.72], [0, -1.0], [0.3, -0.72], [0.86, -0.92], [0.86, 0.12], [0.45, 0.7], [0, 1.0], [-0.45, 0.7], [-0.86, 0.12]], gy: -0.02, gs: 0.92 },
+  banner: { pts: [[-0.8, -0.96], [0.8, -0.96], [0.8, 0.66], [0, 1.02], [-0.8, 0.66]], gy: -0.1, gs: 0.95 },
+  house: { pts: [[0, -1.0], [0.9, -0.32], [0.9, 0.92], [-0.9, 0.92], [-0.9, -0.32]], gy: 0.14, gs: 0.92 },
+  dome: { pts: [...ngon(10, 180, 0.98).filter(([, y]) => y <= 0.01).sort((a, b) => a[0] - b[0]).map(([x, y]) => [x, y + 0.3]).reverse(), [-0.98, 0.9], [0.98, 0.9]].reverse(), gy: 0.12, gs: 0.88 },
+  sun: { pts: star(12, 1.04, 0.88), gs: 0.92 },
+  burst8: { pts: star(8, 1.06, 0.8, -90), gs: 0.85 },
+  arch: { pts: [[-0.84, 0.92], [0.84, 0.92], [0.84, -0.12], ...Array.from({ length: 11 }, (_, i) => { const a = (-(i + 1) * 180 / 12) * Math.PI / 180; return [0.84 * Math.cos(a), -0.12 + 0.84 * Math.sin(a)]; }), [-0.84, -0.12]] },
+  pennant: { pts: [[-0.8, -0.96], [0.8, -0.96], [0.8, 0.94], [0, 0.62], [-0.8, 0.94]] },
+  star5: { pts: star(5, 1.1, 0.56, -90).map(([x, y]) => [x, y + 0.08]), gy: 0.1, gs: 0.7 },
 };
+const chaikin = (pts, n = 3, q = 0.22) => { let P2 = pts; for (let k = 0; k < n; k++) { const out = []; for (let i = 0; i < P2.length; i++) { const a = P2[i], b = P2[(i + 1) % P2.length];
+  out.push([a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q], [a[0] + (b[0] - a[0]) * (1 - q), a[1] + (b[1] - a[1]) * (1 - q)]); } P2 = out; } return P2; };
+for (const k of Object.keys(SHAPES)) SHAPES[k].pts = chaikin(SHAPES[k].pts, SHAPES[k].pts.length > 14 ? 2 : 3, SHAPES[k].pts.length > 14 ? 0.25 : 0.12);
 
-// ── Sahne parçaları ──
-const rect = (x, y, w, h, f, extra = "") => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" ${extra}/>`;
-const circ = (cx, cy, r, f, extra = "") => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${f}" ${extra}/>`;
-const hills = (y, amp, f, ph = 0) => { let d = `M0 ${y}`; for (let x = 0; x <= 240; x += 20) d += ` L${x} ${(y - amp * Math.sin((x / 240) * Math.PI * 2 + ph)).toFixed(1)}`; return `<path d="${d} L240 240 L0 240 Z" fill="${f}"/>`; };
-const waves = (y, f, a = 5, n = 6) => { let d = `M0 ${y}`; const w = 240 / n; for (let i = 0; i < n; i++) d += ` q${w / 4} ${-a} ${w / 2} 0 t${w / 2} 0`; return `<path d="${d} V240 H0 Z" fill="${f}"/>`; };
-const rays = (cx, cy, f, n = 16, op = 0.18) => Array.from({ length: n }, (_, i) => { const a = (360 / n) * i; return `<path d="M${cx} ${cy} L${cx + 200 * Math.cos(((a - 4) * Math.PI) / 180)} ${cy + 200 * Math.sin(((a - 4) * Math.PI) / 180)} L${cx + 200 * Math.cos(((a + 4) * Math.PI) / 180)} ${cy + 200 * Math.sin(((a + 4) * Math.PI) / 180)} Z" fill="${f}" opacity="${op}"/>`; }).join("");
-const dots = (f, seed = 1, n = 14, r = 2) => { let s = seed; const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280; return Array.from({ length: n }, () => circ((rnd() * 220 + 10).toFixed(0), (rnd() * 120 + 10).toFixed(0), (r * (0.5 + rnd())).toFixed(1), f, `opacity="${(0.4 + rnd() * 0.6).toFixed(2)}"`)).join(""); };
-const mountains = (base, f1, f2, snow) =>
-  `<path d="M-10 ${base} L60 ${base - 70} L95 ${base - 40} L140 ${base - 96} L200 ${base - 30} L250 ${base - 60} L250 240 L-10 240 Z" fill="${f1}"/>` +
-  (snow ? `<path d="M140 ${base - 96} L124 ${base - 74} L134 ${base - 78} L142 ${base - 70} L150 ${base - 80} L158 ${base - 74} Z" fill="${snow}"/><path d="M60 ${base - 70} L48 ${base - 53} L58 ${base - 56} L66 ${base - 50} Z" fill="${snow}"/>` : "") +
-  `<path d="M-10 ${base + 20} L40 ${base - 20} L90 ${base + 6} L150 ${base - 34} L250 ${base + 14} L250 240 L-10 240 Z" fill="${f2}"/>`;
-const lanes = (y, f, line, n = 4) => rect(0, y, 240, 240 - y, f) + Array.from({ length: n }, (_, i) => `<path d="M${-40 + i * 10} 240 Q120 ${y + 6 + i * 14} ${280 - i * 10} 240" fill="none" stroke="${line}" stroke-width="2" opacity=".85"/>`).join("");
-const road = (y, f, line) => `<path d="M100 ${y} L140 ${y} L220 240 L20 240 Z" fill="${f}"/><path d="M120 ${y + 6} V${y + 20} M120 ${y + 34} V${y + 56} M120 ${y + 74} V${y + 110}" stroke="${line}" stroke-width="4" stroke-dasharray="0"/>`;
-const tree = (x, y, s, f, t) => `<rect x="${x - 2 * s}" y="${y}" width="${4 * s}" height="${10 * s}" fill="${t}"/><circle cx="${x}" cy="${y - 4 * s}" r="${11 * s}" fill="${f}"/>`;
-const paws = (f) => [[40, 200, -20], [64, 186, 10], [92, 196, -10], [118, 180, 15], [150, 190, -15], [178, 174, 10], [204, 184, -10]].map(([x, y, r]) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(.7)" fill="${f}" opacity=".55"><ellipse cx="0" cy="4" rx="7" ry="6"/><circle cx="-7" cy="-5" r="3"/><circle cx="-2" cy="-9" r="3"/><circle cx="4" cy="-9" r="3"/><circle cx="8" cy="-4" r="3"/></g>`).join("");
-
-// ── Aileler: biçim, renkler, sahne ──
-// pal: [gök/zemin, uzak, yakın, vurgu]
+// aile → [silüet, ana renk, vurgu]
 const FAM = {
-  "ilk-adim":      { shape: "circle",  pal: ["#FFE3B3", "#F7B267", "#EE8434", "#ffffff"], ink: "#7A3E10", scene: (p) => rays(120, 150, "#fff", 14, 0.35) + circ(120, 150, 34, "#FFD166") + hills(160, 8, p[1]) + `<path d="M120 152 Q150 180 104 200 Q70 216 120 250" fill="none" stroke="${p[2]}" stroke-width="26"/><path d="M120 152 Q150 180 104 200 Q70 216 120 250" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="6 8" opacity=".8"/>` },
-  "duzenli":       { shape: "tile",    pal: ["#D6F0EE", "#9ED9D2", "#00a499", "#ffffff"], ink: "#0B5D57", scene: (p) => Array.from({ length: 20 }, (_, i) => rect(30 + (i % 5) * 38, 34 + Math.floor(i / 5) * 40, 30, 32, i % 3 === 0 ? p[1] : "#ffffff", `rx="6" opacity=".9"`)).join("") },
-  "seri":          { shape: "shield",  pal: ["#3A0F2E", "#8E1B3B", "#F25C54", "#FFD166"], scene: (p) => rays(120, 210, "#F7B267", 12, 0.25) + `<path d="M0 240 Q60 150 120 200 Q180 120 240 190 V240 Z" fill="${p[1]}"/>` + dots("#FFD166", 3, 18, 2.5) },
-  "erkenci":       { shape: "arch",    pal: ["#FFB4A2", "#E5989B", "#6D597A", "#FFF1C1"], scene: (p) => `<rect width="240" height="240" fill="#FFCDB2"/>` + rays(120, 168, "#fff", 18, 0.3) + circ(120, 168, 46, "#FFE66D") + hills(170, 10, p[1], 1) + hills(196, 8, p[2], 2.5) },
-  "gezgin":        { shape: "hex",     pal: ["#CDEAC0", "#8CC084", "#4E8B5A", "#ffffff"], scene: (p) => `<path d="M10 40 L80 60 L160 34 L230 56 L230 210 L160 190 L80 214 L10 194 Z" fill="#F6F1D5"/><path d="M80 60 V214 M160 34 V190" stroke="#E2D9A8" stroke-width="3"/><path d="M30 170 Q70 120 110 150 T200 80" fill="none" stroke="#E76F51" stroke-width="4" stroke-dasharray="8 7"/>` + circ(30, 170, 7, "#E76F51") + circ(200, 80, 7, "#E76F51") },
-  "cok-yonlu":     { shape: "oct",     pal: ["#ffffff", "#643e87", "#00a499", "#F4F818"], scene: () => rect(0, 0, 120, 118, "#643e87") + rect(120, 0, 120, 118, "#00a499") + rect(0, 118, 120, 122, "#F25C54") + rect(120, 118, 120, 122, "#114956") },
-  "takim-oyuncusu":{ shape: "shield",  pal: ["#C7D2FE", "#818CF8", "#4F46E5", "#ffffff"], ink: "#312E81", scene: (p) => rect(0, 150, 240, 90, "#4F46E5") + `<path d="M0 150 H240" stroke="#fff" stroke-width="3" opacity=".6"/>` + circ(120, 190, 30, "none", `stroke="#fff" stroke-width="3" opacity=".6"`) + dots("#fff", 7, 10, 2) },
-  "kurucu":        { shape: "pennant", pal: ["#BDE0FE", "#A2D2FF", "#3D5A80", "#E63946"], ink: "#1D3557", scene: (p) => mountains(170, "#98C1D9", "#3D5A80", "#ffffff") },
-  "organizator":   { shape: "burst",   pal: ["#FFF3B0", "#F4F818", "#E09F3E", "#114956"], scene: (p) => rays(120, 116, "#E09F3E", 14, 0.3) + dots("#E09F3E", 11, 20, 3) },
-  "ev-sahibi":     { shape: "house",   pal: ["#FDE2E4", "#FAD2E1", "#C9184A", "#FFD166"], scene: (p) => rect(0, 0, 240, 240, "#2B2D42") + dots("#FFD166", 5, 16, 1.6) + `<path d="M80 214 L80 110 L160 110 L160 214 Z" fill="#FFD166"/><path d="M80 110 L118 122 L118 226 L80 214 Z" fill="#C9184A"/><path d="M40 240 L80 214 L160 214 L230 240 Z" fill="#FFD166" opacity=".45"/>` , glyphOff: true },
-  "sohbetci":      { shape: "bubble",  pal: ["#CAF0F8", "#90E0EF", "#0077B6", "#ffffff"], ink: "#03045E", scene: (p) => Array.from({ length: 6 }, (_, i) => rect(30 + (i % 2) * 60, 40 + i * 26, 120 - (i % 3) * 20, 14, i % 2 ? "#90E0EF" : "#ffffff", `rx="7" opacity=".7"`)).join("") },
-  "davetci":       { shape: "ticket",  pal: ["#FFE5EC", "#FFB3C6", "#FB6F92", "#ffffff"], ink: "#8B1E3F", scene: (p) => `<path d="M30 70 L120 130 L210 70" fill="none" stroke="#fff" stroke-width="6" opacity=".6"/>` + `<path d="M150 40 V190" stroke="#fff" stroke-width="3" stroke-dasharray="6 6" opacity=".7"/>` + dots("#fff", 9, 10, 2) },
-  "rotaci":        { shape: "diamond", pal: ["#D8F3DC", "#95D5B2", "#2D6A4F", "#FFB703"], ink: "#1B4332", scene: (p) => Array.from({ length: 7 }, (_, i) => `<ellipse cx="${130 - i * 3}" cy="${118 + i * 2}" rx="${18 + i * 16}" ry="${12 + i * 12}" fill="none" stroke="#2D6A4F" stroke-width="1.6" opacity="${0.5 - i * 0.04}"/>`).join("") + `<path d="M30 190 Q70 150 100 170 T170 90 T220 60" fill="none" stroke="#FFB703" stroke-width="5" stroke-linecap="round"/>` },
-  "programci":     { shape: "scallop", pal: ["#E0E1DD", "#778DA9", "#415A77", "#F4F818"], scene: (p) => rect(0, 0, 240, 240, "#1B263B") + Array.from({ length: 12 }, (_, i) => { const a = (i * 30 * Math.PI) / 180; return `<path d="M${120 + 74 * Math.cos(a)} ${116 + 74 * Math.sin(a)} L${120 + 84 * Math.cos(a)} ${116 + 84 * Math.sin(a)}" stroke="#F4F818" stroke-width="${i % 3 ? 2 : 4}"/>`; }).join("") },
-  "kendini-tanit": { shape: "card",    pal: ["#F1FAEE", "#A8DADC", "#457B9D", "#1D3557"], scene: (p) => rect(0, 0, 240, 62, "#457B9D") + rect(102, 26, 36, 8, "#F1FAEE", `rx="4"`) + rect(70, 176, 100, 8, "#A8DADC", `rx="4"`) + rect(86, 192, 68, 8, "#A8DADC", `rx="4"`) },
-  "tempo":         { shape: "dome",    pal: ["#FFF0F3", "#FFB3C1", "#FF4D6D", "#590D22"], scene: (p) => rect(0, 0, 240, 240, "#590D22") + [["#4CC9F0", 200, 240], ["#F4F818", 240, 290], ["#FF4D6D", 290, 340]].map(([c, a0, a1]) => { const r = 76, p0 = [120 + r * Math.cos((a0 * Math.PI) / 180), 158 + r * Math.sin((a0 * Math.PI) / 180)], p1 = [120 + r * Math.cos((a1 * Math.PI) / 180), 158 + r * Math.sin((a1 * Math.PI) / 180)]; return `<path d="M${p0[0]} ${p0[1]} A${r} ${r} 0 0 1 ${p1[0]} ${p1[1]}" fill="none" stroke="${c}" stroke-width="14"/>`; }).join("") },
-  "kalabalik":     { shape: "stadium", pal: ["#264653", "#2A9D8F", "#E9C46A", "#F4A261"], scene: (p) => rect(0, 0, 240, 240, "#264653") + Array.from({ length: 5 }, (_, r) => Array.from({ length: 14 }, (_, i) => circ(10 + i * 17 + (r % 2) * 8, 150 + r * 16, 7, ["#2A9D8F", "#E9C46A", "#F4A261", "#E76F51"][(i + r) % 4])).join("")).join("") + rays(120, 40, "#fff", 10, 0.12) },
-  "oncu":          { shape: "star",    pal: ["#10002B", "#3C096C", "#7B2CBF", "#F4F818"], scene: (p) => rect(0, 0, 240, 240, "#10002B") + dots("#fff", 21, 26, 1.6) + circ(190, 60, 22, "#7B2CBF") + `<path d="M40 220 Q100 160 120 120" fill="none" stroke="#F4F818" stroke-width="10" stroke-linecap="round" opacity=".6"/>` },
+  "ilk-adim": ["tri", "#FF7A1A", "#FFB547"], duzenli: ["square", "#00A499", "#14C8B8"], seri: ["shield", "#E11D48", "#FF6B3D"],
+  erkenci: ["sun", "#F59E0B", "#FFD43B"], gezgin: ["hex", "#15803D", "#34C46A"], "cok-yonlu": ["oct", "#6D28D9", "#9D6BFF"],
+  "takim-oyuncusu": ["crest", "#1D4ED8", "#3B82F6"], kurucu: ["banner", "#114956", "#F4F818"], organizator: ["burst8", "#BE185D", "#F0509A"],
+  "ev-sahibi": ["house", "#C2410C", "#FB8A3C"], sohbetci: ["deca", "#0E7490", "#22C3E6"], davetci: ["kite", "#9F1239", "#F43F6B"],
+  rotaci: ["diamond", "#4D7C0F", "#8CCB2A"], programci: ["pent", "#3730A3", "#6366F1"], "kendini-tanit": ["card", "#0369A1", "#38A9E8"],
+  tempo: ["dome", "#7E22CE", "#D452F0"], kalabalik: ["hexWide", "#A21CAF", "#E45CF0"], oncu: ["star5", "#114956", "#00A499"],
+};
+const FRAME_SHAPE = { erkenci: "dome", gezgin: "round", oncu: "round", "ilk-adim": "arch", seri: "shield", kurucu: "pennant", organizator: "round" };
+const SPORT_KEYS = BADGE_FAMILIES.filter((x) => x.sport).map((x) => x.key);
+const SPORT_SHAPES = ["round", "oct", "shield", "deca", "hexWide", "square", "hex"];
+// çerçeve üstü ince ayrıntı
+const DETAIL = {
+  oncu: ({ rm }) => Array.from({ length: 16 }, (_, i) => { const a = (i / 16) * Math.PI * 2; return `<circle cx="${CX + rm * Math.cos(a)}" cy="${CY + rm * Math.sin(a)}" r="2.6" fill="#E9EEF0" opacity=".9"/>`; }).join(""),
+  gezgin: ({ rOut, rIn }) => `<path d="M${CX} ${CY - rOut - 6} L${CX + 9} ${CY - rIn + 2} L${CX - 9} ${CY - rIn + 2} Z" fill="#FF4D5E"/><path d="M${CX} ${CY - rOut - 6} L${CX + 9} ${CY - rIn + 2} L${CX} ${CY - rIn + 2} Z" fill="#C21F43"/>`,
 };
 
-// Branş sahneleri (madalya biçimi; zemin rengi branş rengi)
-const SPORT_SCENE = {
-  "Koşu": (c) => rect(0, 0, 240, 240, "#FFE1E8") + lanes(150, c, "#fff"),
-  "Bisiklet": (c) => rect(0, 0, 240, 240, "#FBEFD5") + hills(150, 12, "#E9C46A", 1) + road(140, "#5C5552", "#fff"),
-  "Yüzme": (c) => rect(0, 0, 240, 240, c) + Array.from({ length: 5 }, (_, i) => `<path d="M${20 + i * 50} 0 V240" stroke="#fff" stroke-width="3" stroke-dasharray="10 8" opacity=".5"/>`).join("") + waves(160, "#7DD3FC", 6),
-  "Triatlon": (c) => rect(0, 0, 240, 100, "#38BDF8") + rect(0, 100, 240, 70, "#94A3B8") + rect(0, 170, 240, 70, "#F97316") + `<path d="M0 135 H240" stroke="#fff" stroke-width="3" stroke-dasharray="12 10"/>`,
-  "Yürüyüş": (c) => rect(0, 0, 240, 240, "#DCFCE7") + hills(150, 10, "#86EFAC", 1) + `<path d="M120 150 Q160 190 90 240" fill="none" stroke="#FDE68A" stroke-width="22"/>` + tree(50, 140, 1, c, "#78350F") + tree(196, 132, 1.2, c, "#78350F"),
-  "Trekking": (c) => rect(0, 0, 240, 240, "#E7E5E4") + mountains(190, "#A8A29E", c, "#fff"),
-  "Tenis": (c) => rect(0, 0, 240, 240, "#3F6212") + `<path d="M40 40 H200 V200 H40 Z M40 120 H200 M70 40 V200 M170 40 V200 M70 80 H170 M70 160 H170 M120 80 V160" fill="none" stroke="#fff" stroke-width="3" opacity=".7"/>`,
-  "Padel": (c) => rect(0, 0, 240, 240, "#4C1D95") + `<path d="M40 30 H200 V210 H40 Z M40 120 H200 M120 70 V170 M40 70 H200 M40 170 H200" fill="none" stroke="#fff" stroke-width="3" opacity=".6"/>`,
-  "Basketbol": (c) => rect(0, 0, 240, 240, "#FDBA74") + Array.from({ length: 12 }, (_, i) => `<path d="M${i * 20} 0 V240" stroke="#F59E0B" stroke-width="2" opacity=".5"/>`).join("") + `<circle cx="120" cy="240" r="70" fill="none" stroke="#fff" stroke-width="4"/><path d="M0 120 H240" stroke="#fff" stroke-width="4"/>`,
-  "Voleybol": (c) => rect(0, 0, 240, 240, "#FEF3C7") + rect(0, 150, 240, 90, "#FCD34D") + `<path d="M0 120 H240" stroke="${c}" stroke-width="5"/>` + Array.from({ length: 12 }, (_, i) => `<path d="M${i * 20} 120 V150" stroke="${c}" stroke-width="1.5"/>`).join("") + `<path d="M0 150 H240" stroke="${c}" stroke-width="3"/>`,
-  "Futbol": (c) => Array.from({ length: 8 }, (_, i) => rect(i * 30, 0, 30, 240, i % 2 ? c : "#22C55E")).join("") + `<circle cx="120" cy="120" r="44" fill="none" stroke="#fff" stroke-width="4"/><path d="M120 0 V240" stroke="#fff" stroke-width="4"/>`,
-  "Kano": (c) => rect(0, 0, 240, 240, "#CFFAFE") + hills(120, 8, "#67E8F9", 2) + waves(140, c, 6) + waves(180, "#155E75", 5, 5),
-  "Kürek": (c) => rect(0, 0, 240, 240, "#DBEAFE") + waves(130, "#93C5FD", 5) + waves(165, c, 6, 5) + waves(200, "#1E3A8A", 5, 4),
-  "Crossfit": (c) => rect(0, 0, 240, 240, "#1E293B") + [40, 200].map((x) => `<circle cx="${x}" cy="186" r="40" fill="${c}"/><circle cx="${x}" cy="186" r="12" fill="#1E293B"/>`).join("") + rect(40, 182, 160, 8, "#94A3B8"),
-  "Pilates": (c) => rect(0, 0, 240, 240, "#FCE7F3") + circ(120, 150, 56, "#F9A8D4") + rect(0, 170, 240, 70, c),
-  "Yoga": (c) => rect(0, 0, 240, 240, "#FDF2F8") + rays(120, 160, "#F472B6", 16, 0.25) + circ(120, 160, 50, "#FBCFE8") + hills(176, 6, c, 1),
-  "Canicross": (c) => rect(0, 0, 240, 240, "#FEF3C7") + hills(150, 10, "#FCD34D", 1) + paws(c),
-  "Bikejoring": (c) => rect(0, 0, 240, 240, "#FFEDD5") + hills(150, 10, "#FDBA74", 1) + road(130, "#7C2D12", "#FFEDD5") + paws("#fff"),
-  "Dog Triatlon": (c) => rect(0, 0, 240, 100, "#7DD3FC") + rect(0, 100, 240, 140, "#FED7AA") + paws(c),
-  "Diğer": (c) => rect(0, 0, 240, 240, "#CCE5E3"),
-};
+// Amblem görselleri: public/badges/emb/<aile anahtarı>.png — boyutları (yerleşim için; dosya değişirse güncellenir).
+export const EMB_SIZE = {"ilk-adim":[320,302],"duzenli":[291,320],"seri":[259,320],"erkenci":[320,302],"gezgin":[320,305],"cok-yonlu":[320,289],"takim-oyuncusu":[320,280],"kurucu":[320,314],"organizator":[320,282],"ev-sahibi":[318,320],"sohbetci":[320,295],"davetci":[302,320],"rotaci":[320,283],"programci":[309,320],"kendini-tanit":[205,320],"tempo":[320,254],"kalabalik":[320,226],"oncu":[317,320],"sp-kosu":[320,162],"sp-bisiklet":[320,202],"sp-yuzme":[320,306],"sp-triatlon":[223,320],"sp-yuruyus":[320,227],"sp-trekking":[320,268],"sp-tenis":[320,298],"sp-padel":[320,309],"sp-basketbol":[277,320],"sp-voleybol":[320,301],"sp-futbol":[320,295],"sp-kano":[320,267],"sp-kurek":[320,318],"sp-crossfit":[320,307],"sp-pilates":[320,260],"sp-yoga":[320,289],"sp-canicross":[320,185],"sp-bikejoring":[320,183],"sp-dog-triatlon":[320,289]};
+const EMB_DY = { "sp-kosu": 3, "sp-bisiklet": 3, kalabalik: 3, tempo: 3 };
+export const EMB_VERSION = 1; // dosyalar değişince artır (tarayıcı önbelleği)
+const embHrefDefault = (key) => `/badges/emb/${key}.png?v=${EMB_VERSION}`;
 
-// ── Metal ve seviye süsleri ──
-const starPath = (cx, cy, r) => P(Array.from({ length: 10 }, (_, i) => { const rr = i % 2 ? r * 0.45 : r; const a = ((-90 + 36 * i) * Math.PI) / 180; return [cx + rr * Math.cos(a), cy + rr * Math.sin(a)]; }));
+// Sahne: 0..100 kutusunda. back = pencereye kırpılan zemin (açık ton halkalar), pop = kırpılmayan amblem.
+const bgRect = (fill) => `<path d="M-20 -20 L120 -20 L120 120 L-20 120 Z" fill="${fill}"/>`;
+const circ = (x, y, r, fill) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`;
+function emblemScene(key, color, href) {
+  const sz = EMB_SIZE[key]; if (!sz) return null;
+  const [iw, ih] = sz;
+  let k = Math.min(96 / iw, 86 / ih); k = Math.min(k, Math.sqrt(6600 / (iw * ih))); // kare amblemler şişmesin
+  const w = iw * k, h = ih * k, x = 50 - w / 2, y = 50 - h / 2 + (EMB_DY[key] || 1);
+  return {
+    back: bgRect(mix(color, "#ffffff", 0.94)) + circ(50, 52, 46, mix(color, "#ffffff", 0.87)) + circ(50, 52, 33, mix(color, "#ffffff", 0.78)),
+    pop: `<image href="${href(key)}" x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}"/>`,
+  };
+}
 
-function heroGlyph(glyph, size = 84, cx = C, cy = CY, color = "#ffffff") {
-  if (!glyph) return "";
+const TIER = { 1: null, 2: "#B9C3CC", 3: "#F2B51D", special: "#1B6B7A" };
+const LIGHT = [-0.55, -0.83];
+const P = (pts, s, dy = 0) => pts.map(([x, y]) => [CX + x * R * s, CY + y * R * s + dy]);
+const path = (pts) => "M" + pts.map((p) => p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" L") + " Z";
+// düz halka: ana renk + ışığa bakan yarıda tek açık ton
+function facetRing(pts, sOut, base, k, glow, id) {
+  const d = 400, nx = -LIGHT[1], ny = LIGHT[0];
+  const half = [[CX + nx * d, CY + ny * d], [CX + nx * d + LIGHT[0] * d, CY + ny * d + LIGHT[1] * d], [CX - nx * d + LIGHT[0] * d, CY - ny * d + LIGHT[1] * d], [CX - nx * d, CY - ny * d]];
+  return `<path d="${path(P(pts, sOut))}" fill="${mix(base, "#0A1633", k * 0.25)}"/>` +
+    `<clipPath id="${id}"><path d="${path(half.map(([x, y]) => [x - LIGHT[0] * 6, y - LIGHT[1] * 6]))}"/></clipPath>` +
+    `<path d="${path(P(pts, sOut))}" fill="${mix(base, glow, k * 0.45)}" clip-path="url(#${id})"/>`;
+}
+function glyphSvg(g, size, cx, cy, color) {
   const x = cx - size / 2, y = cy - size / 2;
-  if (glyph.type === "fill") {
-    const one = (dx, dy, f) => `<svg x="${x + dx}" y="${y + dy}" width="${size}" height="${size}" viewBox="0 -960 960 960"><path d="${glyph.d}" fill="${f}"/></svg>`;
-    return one(0, 0, color);
-  }
-  const one = (dx, dy, f, w) => `<svg x="${x + dx}" y="${y + dy}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${f}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${glyph.svg}</svg>`;
-  return one(0, 0, color, 2.2);
+  if (g.type === "fill") return `<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="0 -960 960 960"><path d="${g.d}" fill="${color}"/></svg>`;
+  return `<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">${g.svg}</svg>`;
 }
 
-// Düz (degradesiz) sticker stili: beyaz kesim kenarı + düz gölge + seviye rengi halka + sahne + büyük ikon.
-// Seviye: renk (bronz / gümüş / altın, düz) + altın seviyede arkada ışın; altta sayı (kaç etkinlik, kaç hafta…).
-const TIER = {
-  1: { ring: "#D9894F", ink: "#ffffff", pill: "#B8662C" },
-  2: { ring: "#AEBBC7", ink: "#24323F", pill: "#8797A6" },
-  3: { ring: "#F7B928", ink: "#4A3200", pill: "#E09B00" },
-  special: { ring: "#114956", ink: "#114956", pill: "#F4F818" },
-};
-function badgeSvgFlat(code, uid = code, size) {
-  const b = BADGE_BY_CODE[code];
-  if (!b) return "";
-  const f = b.family;
-  const id = `y${uid.replace(/[^a-zA-Z0-9]/g, "")}`;
-  const T = TIER[b.tier];
-  const isSport = !!f.sport;
-  const conf = isSport ? { shape: "medal" } : FAM[f.key];
-  const shape = SHAPES[conf.shape];
-  const glyph = BADGE_GLYPHS[f.glyph];
-  const sportColor = isSport ? glyph.color : null;
-  const scene = isSport ? (SPORT_SCENE[f.sport] || SPORT_SCENE["Diğer"])(sportColor) : `<rect width="240" height="240" fill="${conf.pal[0]}"/>` + conf.scene(conf.pal);
-  let out = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -6 252 262"${size ? ` width="${size}" height="${Math.round(size * 262 / 252)}"` : ""}>`;
-  out += `<defs><clipPath id="${id}c"><path d="${shape(12)}"/></clipPath></defs>`;
-  // Altın: arkada düz ışın patlaması
-  if (b.tier === 3) {
-    out += `<g opacity=".9">${Array.from({ length: 12 }, (_, i) => { const a = (i * 30 * Math.PI) / 180, a2 = ((i * 30 + 12) * Math.PI) / 180; return `<path d="M${C} ${CY} L${C + 140 * Math.cos(a)} ${CY + 140 * Math.sin(a)} L${C + 140 * Math.cos(a2)} ${CY + 140 * Math.sin(a2)} Z" fill="#FFE08A"/>`; }).join("")}</g>`;
-    out += [[22, 40, 9], [214, 52, 7], [26, 190, 6], [210, 196, 9]].map(([x, y, r]) => `<path d="${starPath(x, y, r)}" fill="#F7B928"/>`).join("");
+// opts.embHref(key): amblem adresi. Sitede varsayılan /badges/emb/...; sunucu PNG üretirken data: URI verir
+// (librsvg dış adres çekmez).
+export function badgeSvgByCode(code, uid = code, size, opts = {}) {
+  const b = BADGE_BY_CODE[code]; if (!b) return "";
+  const f = b.family, g = BADGE_GLYPHS[f.glyph];
+  const id = String(uid || code).replace(/[^a-z0-9]/gi, "");
+  const [shapeKey, ring, core] = f.sport ? [SPORT_SHAPES[SPORT_KEYS.indexOf(f.key) % SPORT_SHAPES.length], mix(g.color, "#000000", 0.05), mix(g.color, "#ffffff", 0.1)] : FAM[f.key];
+  const S = SHAPES[FRAME_SHAPE[f.key] || shapeKey] || SHAPES.hex, pts = S.pts, metal = TIER[b.tier];
+  const ringV = vivid(ring, 0.15, -0.02), coreV = vivid(core, 0.2, 0.02), dark = mix(ringV, "#0A1633", 0.6);
+  const glowA = shift(ringV, 45, 0.78), glowB = shift(coreV, -35, 0.8);
+  const minY = Math.min(...pts.map((p) => p[1])), maxY = Math.max(...pts.map((p) => p[1]));
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -34 240 278"${size ? ` width="${size}" height="${Math.round(size * 278 / 240)}"` : ""}>`;
+  const outS = metal ? 1 : 0.94;
+  if (b.tier === 3) { // taç: üç uç + top, sol yarı açık / sağ yarı koyu
+    const ty = CY + minY * R * outS - 6, cw = 44, ch = 30;
+    const C = [[CX - cw, ty], [CX - cw - 6, ty - ch], [CX - cw / 2, ty - ch * 0.45], [CX, ty - ch - 8], [CX + cw / 2, ty - ch * 0.45], [CX + cw + 6, ty - ch], [CX + cw, ty]];
+    s += `<path d="${path(C)}" fill="#C9962A"/><path d="${path([...C.slice(0, 4), [CX, ty]])}" fill="#F2C94C"/>`;
+    s += `<path d="${path([[CX - cw, ty], [CX + cw, ty], [CX + cw, ty - 7], [CX - cw, ty - 7]])}" fill="#A87A1C"/>`;
+    for (const [x, y] of [C[1], C[3], C[5]]) s += `<circle cx="${x}" cy="${y}" r="6.5" fill="${x <= CX ? "#F7D774" : "#D9A93A"}"/>`;
+    s += `<path d="M${CX - cw + 6} ${ty - 12} L${CX - 18} ${ty - 22}" stroke="#FFF6C2" stroke-width="3" stroke-linecap="round" opacity=".9"/>`;
   }
-  if (isSport) out += `<path d="M80 -2 H112 L132 50 L104 60 Z" fill="${sportColor}"/><path d="M160 -2 H128 L108 50 L136 60 Z" fill="#1F2121" opacity=".25"/><path d="M160 -2 H128 L108 50 L136 60 Z" fill="${sportColor}" opacity=".8"/>`;
-  // Düz gölge + beyaz kesim kenarı
-  out += `<g transform="translate(0 7)"><path d="${shape(-6)}" fill="#114956" opacity=".16"/></g>`;
-  out += `<path d="${shape(-6)}" fill="#ffffff"/>`;
-  out += `<path d="${shape(0)}" fill="${T.ring}"/>`;
-  out += `<g clip-path="url(#${id}c)">${scene}</g>`;
-  const gy = conf.shape === "dome" ? 150 : conf.shape === "medal" ? CY + 14 : conf.shape === "pennant" ? 98 : conf.shape === "star" ? CY + 14 : conf.shape === "house" ? 162 : CY;
-  if (!conf.glyphOff) {
-    const plate = isSport || ["cok-yonlu", "organizator", "kendini-tanit", "gezgin"].includes(f.key);
-    if (plate) out += circ(C, gy, 40, isSport ? sportColor : f.key === "organizator" ? "#114956" : f.key === "kendini-tanit" ? "#457B9D" : f.key === "gezgin" ? "#4E8B5A" : "#1F2121", `stroke="#fff" stroke-width="5"`);
-    const ink = plate ? "#ffffff" : (conf.ink || "#ffffff");
-    out += heroGlyph(glyph, plate ? 54 : 84, C, gy, ink);
+  const RIB = (() => { // kurdele: uçlar arkada, gövde önde
+    const by = Math.min(CY + maxY * R * outS - 24, 200), hh = 16, sag = 11;
+    const O = P(pts, outS); let xl = Infinity, xr = -Infinity;
+    for (let i = 0; i < O.length; i++) { const A = O[i], B = O[(i + 1) % O.length];
+      if ((A[1] - by) * (B[1] - by) <= 0 && A[1] !== B[1]) { const x = A[0] + (B[0] - A[0]) * (by - A[1]) / (B[1] - A[1]); xl = Math.min(xl, x); xr = Math.max(xr, x); } }
+    const half = Math.max(58, Math.min(86, (xr - xl) / 2 + 12)); xl = CX - half; xr = CX + half;
+    const band = (dy) => `M${xl} ${by - hh + dy} Q${CX} ${by - hh + 2 * sag + dy} ${xr} ${by - hh + dy} L${xr} ${by + hh + dy} Q${CX} ${by + hh + 2 * sag + dy} ${xl} ${by + hh + dy} Z`;
+    let back = "", front = "";
+    for (const sx of [-1, 1]) {
+      const tail = sx < 0 ? "#643E87" : "#00A499", e0 = sx < 0 ? xl : xr, x0 = e0 - sx * 4, x1 = e0 + sx * 30, t = 12;
+      back += `<path d="${path([[x0, by - hh + t], [x1, by - hh + t], [x1 - sx * 10, by + t], [x1, by + hh + t], [x0, by + hh + t]])}" fill="${tail}"/>`;
+      back += `<path d="${path([[x0, by - hh + t], [x1, by - hh + t], [x1 - sx * 5, by - hh / 2 + t], [x0, by - hh / 2 + t]])}" fill="${mix(tail, "#ffffff", 0.22)}"/>`;
+      back += `<path d="${path([[e0, by + hh], [x0, by + hh + t], [x0, by + hh]])}" fill="${mix(tail, "#0A1633", 0.5)}"/>`;
+    }
+    front += `<path d="${band(6)}" fill="#0A1633" opacity=".28"/>`;
+    front += `<path d="${band(0)}" fill="${mix(ringV, "#0A1633", 0.38)}"/>`;
+    front += `<path d="M${xl} ${by - hh} Q${CX} ${by - hh + 2 * sag} ${xr} ${by - hh} L${xr} ${by - hh + 9} Q${CX} ${by - hh + 9 + 2 * sag} ${xl} ${by - hh + 9} Z" fill="${mix(ringV, "#ffffff", 0.08)}"/>`;
+    front += `<path d="M${xl + 6} ${by - hh + 2.5} Q${CX} ${by - hh + 2.5 + 2 * sag} ${xr - 6} ${by - hh + 2.5}" fill="none" stroke="#ffffff" stroke-width="1.6" opacity=".45"/>`;
+    const txt = b.tier === "special" ? "" : String(b.need), ty = by + sag + 8.5;
+    front += txt ? `<text x="${CX}" y="${ty}" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-size="25" font-style="italic" font-weight="800" fill="#ffffff">${txt}</text>`
+      : `<path d="${path(star(5, 11, 4.8).map(([x, y]) => [CX + x, by + sag + y]))}" fill="#F4F818"/>`;
+    return { back, front };
+  })();
+  s += RIB.back;
+  s += `<path d="${path(P(pts, 1, 6))}" fill="#0B2E36" opacity=".14"/>`;
+  let o;
+  if (metal) { s += facetRing(pts, 1, metal, 0.75, b.tier === 3 ? "#FFF6C2" : "#FFFFFF", `m${id}`); o = 0.87; } else o = 0.94;
+  s += `<path d="${path(P(pts, o))}" fill="${dark}"/>`;
+  const scene = emblemScene(f.key, f.sport ? g.color : FAM[f.key][1], opts.embHref || embHrefDefault); let sceneT = "";
+  const ri = scene ? 0.16 : 0.235, ci = scene ? 0.19 : 0.3;
+  s += facetRing(pts, o - 0.035, ringV, 0.7, glowA, `r${id}`);
+  s += `<path d="${path(P(pts, o - ri))}" fill="${b.tier === "special" ? "#F4F818" : glowB}"/>`;
+  s += `<path d="${path(P(pts, o - ci + 0.03))}" fill="${dark}"/>`;
+  if (DETAIL[f.key]) s += DETAIL[f.key]({ rm: R * (o - (0.035 + ri) / 2), rOut: R * (o - 0.035), rIn: R * (o - ri) });
+  s += `<path d="${path(P(pts, o - ci))}" fill="${coreV}"/>`;
+  s += `<clipPath id="g${id}"><path d="${path(P(pts, o - ci))}"/></clipPath><g clip-path="url(#g${id})">`;
+  if (scene) { const C = P(pts, o - ci), xs = C.map((p) => p[0]), ys = C.map((p) => p[1]);
+    const w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys), sc = Math.min(w, h) / 100;
+    const cx = (Math.max(...xs) + Math.min(...xs)) / 2, cy = (Math.max(...ys) + Math.min(...ys)) / 2;
+    sceneT = `translate(${(cx - 50 * sc).toFixed(2)} ${(cy - 50 * sc).toFixed(2)}) scale(${sc.toFixed(4)})`;
+    s += `<g transform="${sceneT}">${scene.back}</g>`;
+  } else s += `<path d="${path(P(pts, o - ci).map(([x, y]) => [CX + (x - CX) * 0.62, CY + (y - CY) * 0.62]))}" fill="${glowB}" opacity=".16"/>`;
+  s += `</g>`;
+  if (scene) s += `<g transform="${sceneT}">${scene.pop}</g>`;
+  else { // amblemi olmayan (yeni) aile: ikon yedeği
+    const ink = lum(coreV) > 0.72 ? mix(ringV, "#0A1633", 0.45) : "#ffffff";
+    const gs = (f.sport ? 80 : 72) * (S.gs || 1) * (o / 0.94), gy = CY + (S.gy || 0) * R * o;
+    s += `<g transform="translate(2.5 3.5)" opacity=".28">${glyphSvg(g, gs, CX, gy, "#000000")}</g>` + glyphSvg(g, gs, CX, gy, ink);
   }
-  // Alt hap: sayı ya da yıldız
-  const py = conf.shape === "pennant" || conf.shape === "dome" ? 214 : 222;
-  if (b.tier === "special") {
-    out += `<rect x="${C - 26}" y="${py - 15}" width="52" height="30" rx="15" fill="#F4F818" stroke="#ffffff" stroke-width="4"/>`;
-    out += `<path d="${starPath(C, py, 9)}" fill="#114956"/>`;
-  } else {
-    const txt = String(b.need), w = 30 + txt.length * 12;
-    out += `<rect x="${C - w / 2}" y="${py - 17}" width="${w}" height="34" rx="17" fill="${T.pill}" stroke="#ffffff" stroke-width="4"/>`;
-    out += `<text x="${C}" y="${py + 7.5}" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-size="22" font-weight="800" fill="${b.tier === 1 ? "#ffffff" : T.ink}">${txt}</text>`;
+  { // ışık: ışığa bakan dış kenarda tek yumuşak çizgi + tek uzamış parlama + camda hafif yansıma
+    const O = P(pts, outS), M = P(pts, outS - 0.05);
+    const lit = M.map((p, i) => { const q = M[(i + 1) % M.length]; const nx = q[1] - p[1], ny = -(q[0] - p[0]); const l = Math.hypot(nx, ny) || 1; return (nx / l) * LIGHT[0] + (ny / l) * LIGHT[1] > 0.55; });
+    let start = lit.findIndex((v, i) => v && !lit[(i - 1 + lit.length) % lit.length]); if (start < 0) start = 0;
+    const run = []; for (let k = 0; k < M.length; k++) { const i = (start + k) % M.length; if (!lit[i]) break; run.push(M[i]); }
+    s += `<filter id="b${id}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.6"/></filter><filter id="b${id}s" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1"/></filter>`;
+    const d = run.length > 1 ? `M${run.map((p) => p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" L")}` : "";
+    if (d) s += `<path d="${d}" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity=".35" filter="url(#b${id})"/>` +
+      `<path d="${d}" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity=".8" filter="url(#b${id}s)"/>`;
+    const tl = O.reduce((a, p) => (p[0] + p[1] < a[0] + a[1] ? p : a)), hx2 = tl[0] + 9, hy2 = tl[1] + 9;
+    s += `<ellipse cx="${hx2}" cy="${hy2}" rx="16" ry="4.5" transform="rotate(-45 ${hx2} ${hy2})" fill="#ffffff" opacity=".55" filter="url(#b${id})"/>` +
+      `<ellipse cx="${hx2}" cy="${hy2}" rx="6" ry="1.8" transform="rotate(-45 ${hx2} ${hy2})" fill="#ffffff" opacity=".95" filter="url(#b${id}s)"/>`;
+    const Ci = P(pts, o - ci - 0.04), lit2 = Ci.map(([x, y]) => ((x - CX) * LIGHT[0] + (y - CY) * LIGHT[1]) / R > 0.35);
+    let st = lit2.findIndex((v, i) => v && !lit2[(i - 1 + lit2.length) % lit2.length]); if (st < 0) st = 0;
+    const arc = []; for (let k = 0; k < Ci.length; k++) { const i = (st + k) % Ci.length; if (!lit2[i]) break; arc.push(Ci[i]); }
+    if (arc.length > 1) s += `<path d="M${arc.map((p) => p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" L")}" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" opacity=".22" filter="url(#b${id})"/>`;
   }
-  return out + `</svg>`;
-}
-
-// Kod → SVG (sayfa, paylaşım kartı ve sunucudaki PNG aynı çizimi kullanır). Oran 252×262.
-export function badgeSvgByCode(code, uid, size) {
-  return badgeSvgFlat(code, uid || code, size);
+  s += RIB.front;
+  return s + `</svg>`;
 }

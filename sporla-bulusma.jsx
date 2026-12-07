@@ -1572,8 +1572,8 @@ async function badgeCardBlob(badge, dateStr, texts) {
   const x = canvas.getContext("2d");
   x.fillStyle = "#114956"; x.fillRect(0, 0, W, H);
 
-  // Rozet çizimi 252×262 (badgeArt.mjs); üstte sarı "yeni rozet" hapı, adın altında kısa sarı çizgi (5 Aralık 2026).
-  const bw = 660, bh = Math.round(660 * 262 / 252), bx = (W - bw) / 2, by = 430;
+  // Rozet çizimi 240×278 (badgeArt.mjs, taç dahil); üstte sarı "yeni rozet" hapı, adın altında kısa sarı çizgi.
+  const bw = 600, bh = Math.round(600 * 278 / 240), bx = (W - bw) / 2, by = 430;
   x.textAlign = "center";
   try { x.letterSpacing = "8px"; } catch (_) {}
   x.font = "800 38px Arial, sans-serif";
@@ -1587,7 +1587,7 @@ async function badgeCardBlob(badge, dateStr, texts) {
   x.textBaseline = "alphabetic";
   try { x.letterSpacing = "0px"; } catch (_) {}
 
-  const img = await loadImageRobust(`${API_URL}/badge-art/${encodeURIComponent(badge.code)}`);
+  const img = await loadImageRobust(`${API_URL}/badge-art/${encodeURIComponent(badge.code)}?v=3`);
   x.drawImage(img, bx, by, bw, bh);
 
   let y = by + bh + 120;
