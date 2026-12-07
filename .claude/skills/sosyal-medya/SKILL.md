@@ -54,10 +54,37 @@ sağ üst/sol alttaki hesabın @muuvlink olduğunu kontrol et; değilse Melih ge
   (`parkur/video-parkur.*`). Yazı açılma animasyonunda kelime sonu kırpılmasın
   (`clip-path` payı). Prompt'tan video için `video-uretim-akisi` skill'i (Remotion).
 - Kontrol: her kareyi görüntü olarak aç, kesik kelime/taşma var mı bak; sonra Melih'e göster.
+- **Dikey videoda güvenli alan** (Melih'in şablonu, 7.12.2026: `reels-guvenli-alan.png` bu klasörde, 1080×1920): üst 250,
+  sol 70, sağ 55 (y 860'a kadar), y 860'tan sonra sağ 193 (beğeni/yorum düğmeleri), alt 420 → güvenli kutu x 70–1025 / y 250–860
+  + x 70–887 / y 860–1500. Yazı, logo, mağaza düğmeleri, işaretler bunun içinde; yazı en tepeye yapıştırılmaz, okunacak yerde
+  durur. Teslimden önce bu şablonun dışını kırmızı boyayıp kareleri kontrol et.
+  Reels önizlemesi (iPhone + Reels arayüzü, `muuvlink-kimlik/src/ozellik2/ReelsOnizleme.tsx`, videoyu
+  `public/media/ozellik2/final.mp4`'ten okur) YALNIZ iç kontroldür: güvenli alanı kendin onunla kontrol et, Melih'e gönderme.
+  **Melih'e tek dosya gider: yayınlanacak video** (7.12.2026: "niye 2 video hazırlıyorsun"). Yazı ekrandaki önemli içeriğin üstüne binmez.
+- **Uygulama ekranı gerçek elde (yeşil ekran mockup'ı)** (7.12.2026, Melih: "gerçekçi bir video mockupta olacaktı"). Ekran kaydı
+  çizilmiş telefonda değil, gerçek elde tutulan telefonda gösterilir. Adım adım:
+  1. Envato'da dikey, yeşil ekranlı, **üstünde beyaz takip işaretleri olan** klip; 2–3 aday linkle gösterilir, seçilince indirilir
+     (`images/stok/<konu>-kaynak-yesilekran-*.mov`). 4K tercih: telefon küçükse kesitle büyütülür, kesit güvenli alana göre seçilir.
+  2. Köşeler **takip işaretlerinden** (`store-assets/marketing/ozellik2/track-markers.py`, homografi). Yeşilin kenarından köşe bulmak
+     (`track-green.py`) ve zamanda yumuşatmak hızlı harekette 9–11 px sapıp TİTRİYORDU — kullanılmaz.
+  3. Yerleştirme `compose-phone.py`, **geometrik maske**: `ROUND` (köşe yarıçapı/ekran genişliği, gerçek telefondan ölçülür) +
+     `HOLE` (kamera deliği). Yeşilden çıkan maske kenarda tırtıklı oluyor, köşede çerçeveye taşıyordu. Maskenin hemen dışındaki
+     yeşil yansıma koyu çerçeve rengine çekilir. Arka plan karesi ile köşeler AYNI kareden (24→30 fps'de ara değer titretir).
+  4. Ekran içeriği Remotion'da ayrı kompozisyon (yalnız ekran, `--scale=2`). Kayıtta parmak yoksa dokunuşa halka (`TAP`).
+  5. Kontrol: kenar ve köşeleri 3× yakınlaştırarak (taşma, tırtık, renkli şerit), hareketi takip ölçüsüyle; sonra Melih'e.
+  Ara dosyalar teslimden sonra HP P900 `GENEL/muuvlink-kimlik/hazirlik-arsivi/<konu>/`'ya, fazlalar çöp kutusuna; kayıt `GENEL/medya-tasima-kaydi-*.tsv`.
 - **Her videonun sonunda App Store + Google Play düğmeleri** (Melih, 23.10.2026). Uygulamadaki tek tip
   düğme (`StoreButtons.jsx`: siyah, yuvarlak köşe, "Şimdi indir" + mağaza adı); Remotion karşılığı
   `muuvlink-kimlik/src/rota/Rota.tsx` `StoreBadge`. Yeni özellik videosunda "Yeni özellik yayında" büyük
   başlık olarak açılışta ve kapanışta (küçük etiket değil). Açılış sekansı acele etmez: başlık okunacak kadar kalır.
+- **Yayınlanmış görüntü tekrar kullanılmaz** (Melih, 2.11.2026): yeni paylaşımda önceki videolarda/gönderilerde
+  çıkmış klip ve fotoğraf yok; her iş için yeni stok seçilir.
+- **Müzik de tekrar kullanılmaz** (Melih, 30.11.2026): daha önce bir videoda çalmış parça yeni videoya konmaz; her videoya yeni Envato parçası (Claim Clear), adaylar dinletilir.
+- **Kişiler hedef kitleye benzer** (Melih, 2.11.2026): stok klip ve fotoğraflarda Türkiye'deki kullanıcıya benzeyen
+  (Akdeniz/Avrupa görünümlü) kişiler; Asyalı ve siyahi oyuncu seçilmez. Grup klibinde kenarda biri varsa dikey
+  kesimle kadraj dışı bırakılabilir — kesim kare kare kontrol edilir.
+- **Takımlar güçlü anlatılır** (Melih, 2.11.2026): "üye arayan takım" gibi muhtaç gösteren dil yok; "büyüyen takımlar",
+  "yeni gelene kapımız açık" gibi.
 - **Klip seçimi sporcu odaklı:** formalı, tempolu, yarış/antrenman havası; "gezinti" görünen (karışık
   kıyafet, yavaş, gülümseyerek jogging) klip kullanılmaz (Melih, 23.10.2026).
   Ama **yarış değil**: göğüs numarası, start/finiş, maraton kalabalığı olan klip konmaz — Muuvlink bireysel
@@ -73,6 +100,16 @@ sağ üst/sol alttaki hesabın @muuvlink olduğunu kontrol et; değilse Melih ge
   büyük PSD'lerde Photoshop geçici diski dolarsa sonraki işler de açılmaz — ~20 GB boş yer gerekli; boş (saydam)
   tasarım bazı akıllı nesnelerde "initial bounding rectangle is empty" verir → tasarıma zemin rengi ver.
   Ses efekti: ElevenLabs Sound Effects (web, Melih'in oturumu), WAV indir.
+
+## Yayın takvimi (Melih, 30.11.2026)
+- **Hafta içi 10:00, Pazar 19:00, Cumartesi paylaşım yok.** Saat sorulmaz, bu uygulanır (Melih ayrıca saat verirse o geçerli).
+- Seri içerikler (ör. el çizimi "Ekip anları") **haftada iki gün**: Salı 10:00 + Pazar 19:00 (Melih Salı'yı seçti); her içerik tek gönderi.
+- **Paylaşım saatlerimiz (Melih, 1.12.2026): hafta içi 10:00, Pazar 19:00, Cumartesi yok.** Aynı anda süren seriler aynı güne
+  konmaz; yeni seri dolu günlerin dışındaki bir güne kurulur. Cuma 10:00 yalnız "hafta sonunu planla" serisine ayrılır (Melih, 1.12.2026).
+  Dolu günler (Aralık 2026): Salı + Pazar = el çizimi, Çarşamba = özellik Reels'leri, Cuma = hafta sonu serisi. Boş: Pazartesi, Perşembe. Business Suite en çok 29 gün ileriye planlar; gün seçerken bak.
+- **Business Suite planlama aralığı: en erken 20 dk, en geç 29 gün sonra.** Daha ileri tarihli olanlar "Daha sonra bitir" ile taslak
+  kaydedilir (İçerik › Taslaklar), tarihi pencereye girince planlanır. Tarih alanı yazılabilir (gg.aa.yyyy + Enter); saat alanında
+  saat ve dakika ayrı bölümler, bölüme tıklayıp rakamları tek tek bas.
 
 ## Metin
 - Ton X/Z kuşağı, sade, "cringe" yok: "Selam!", ünlem yığını, "kanka/efsane" yok.
@@ -94,12 +131,18 @@ sağ üst/sol alttaki hesabın @muuvlink olduğunu kontrol et; değilse Melih ge
     ayar penceresi açıyor — dokunma.
   - Threads: web'de müzik → "Gündem" listesi.
   - **Business Suite "Share to Threads":** fotoğraf/karusel gönderisinde Threads'e de düşüyor (19.10.2026
-    doğrulandı); **Reels'te düşmedi** (17.10.2026 videosu Threads'te yok) → video Threads'e ayrıca, elle.
+    doğrulandı). Reels'te 17.10.2026'da düşmemişti; 11 ve 13.11.2026'da Paylaş adımındaki "Share to → muuvlinkapp Threads" açıkken Reels de düştü → önce Threads profiline bak, yoksa elle.
     Business Suite'te dosya seçici açılmıyor: `HTMLInputElement.prototype.click` yakala + `file_upload`.
     Yayından sonra çıkan "reklam oluştur" penceresinde "Maybe later".
   - YouTube Shorts: Studio düzenleyici → Ses kitaplığı.
   - TikTok: Studio düzenleyici → "Sesler".
-  - **Videonun kendi müziği varsa platform müziği EKLENMEZ.** TikTok eklenen sesin altında
+  - **Müzik yönü (Melih, 1.12.2026):** stok indie folk / stomp / kurumsal neşeli müzik kullanılmaz ("çok standart stok hissi").
+    Gençlere hitap eden ama sert olmayan yumuşak garage house / deep house (referans: SoundTouch "Background Garage House", 126 BPM).
+    UK garage, Jersey club, liquid DnB, trap "çok sert" bulundu. Adaylar Envato arama linkiyle paylaşılır, indirilmez; Melih seçer.
+    **Müzik birleştirilmez:** kurgu parçanın tek kesintisiz bölümüne oturur (ara bölüm → drop → 8'li cümle sonu, kapanış cümle
+    bitişinde). Önce ölçü ölçü yapı haritası (kick/tiz enerjisi); sahne kesmeleri drop ve cümle başlarına. İki bölümü eklemek
+    "geçişte sorun var" dedirtti (1.12.2026).
+- **Videonun kendi müziği varsa platform müziği EKLENMEZ.** TikTok eklenen sesin altında
     orijinal sesi kısmıyor (0 dB kalıyor), iki parça üst üste çalıyor (Ekim 2026'da 7 video
     silinip yeniden kuruldu). Ses eklemeden önce dosyada müzik var mı dinle/kontrol et; varsa
     "Orijinal ses" kalır. Müzik kuralı sessiz video ve fotoğraf gönderisi içindir.
@@ -170,4 +213,8 @@ sağ üst/sol alttaki hesabın @muuvlink olduğunu kontrol et; değilse Melih ge
   **platform başına durum** (yayında / taslak / Melih telefondan, seçilen müzik, tarih).
   Karusel ise `<konu>-karusel-icerigi.md` (kare kare metin, alternatif metin, kaynak/lisans tablosu).
 - Dosya taşındıysa `APPS/GENEL/medya-tasima-kaydi-*.tsv`'ye satır.
+- **Bilgisayarda medya birikmez** (Melih, 1.12.2026: "bilgisayar şişmeye başladı"): ham klip/müzik, Remotion `public/media`,
+  pazarlama çalışma klasörleri ve render'lar HP P900 diskinde durur; yerelde yalnız diske giden bağlantı. Yeni iş bitince geçici
+  render'lar diske arşivlenir (`GENEL/muuvlink-kimlik/hazirlik-arsivi/`), yerel kopya rsync sağlama doğrulamasından sonra silinir.
+  Git'te izlenen dosyalar taşınmaz.
 - Paylaşım bitince Melih'e platform → durum → müzik listesi, kısa.
