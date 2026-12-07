@@ -5,6 +5,8 @@
 # Kullanım: python track-markers.py <klip.mp4> <köşeler.json>   (çıktı compose-phone.py ile aynı biçim)
 import sys, json, cv2, numpy as np
 src, out = sys.argv[1], sys.argv[2]
+import os
+MARK_SAT = int(os.environ.get("MARK_SAT", "0")); MAX_AREA = int(os.environ.get("MAX_AREA", "2000"))
 
 def edge_corners(c):
     s, d = c.sum(1), c[:, 0] - c[:, 1]
@@ -33,13 +35,15 @@ while True:
     inside = np.zeros(g.shape, np.uint8); cv2.drawContours(inside, [c], -1, 255, -1)
     inside = cv2.erode(inside, np.ones((9, 9), np.uint8))
     # işaret: ekranın içinde yeşil olmayan, parlak bölge; ağırlık merkezi parlaklıkla ağırlıklı (alt-piksel)
-    w = cv2.bitwise_and(cv2.bitwise_not(g), inside)
+    # MARK_SAT: işaretler yarı saydam (açık yeşil) ise yeşil aralığında kalır; doygunluğu bu eşiğin altı işaret sayılır
+    # (Duvar klibi, AlpakaVideo). Yoksa beyaz işaret: yeşil olmayan bölge.
+    w = cv2.bitwise_and(((hsv[..., 1] < MARK_SAT) * 255).astype(np.uint8) if MARK_SAT else cv2.bitwise_not(g), inside)
     n, lab, st, cen = cv2.connectedComponentsWithStats(w)
     v = hsv[..., 2].astype(np.float32); pts = []
     for k in range(1, n):
-        if not (40 <= st[k, cv2.CC_STAT_AREA] <= 2000): continue
+        if not (40 <= st[k, cv2.CC_STAT_AREA] <= MAX_AREA): continue
         x, y, ww, hh = st[k, :4]
-        if fr[y:y + hh, x:x + ww].mean() < 120: continue  # kamera deliği (koyu) değil
+        if not MARK_SAT and fr[y:y + hh, x:x + ww].mean() < 120: continue  # kamera deliği (koyu) değil
         m = (lab[y:y + hh, x:x + ww] == k).astype(np.float32) * v[y:y + hh, x:x + ww]
         ys, xs = np.mgrid[y:y + hh, x:x + ww]; pts.append([(xs * m).sum() / m.sum(), (ys * m).sum() / m.sum()])
     marks.append(np.array(pts))

@@ -11,6 +11,7 @@ CLOSE = int(sys.argv[7]) if len(sys.argv) > 7 else 3
 # tırtıklı, köşede çerçeveye taşıyordu): içerik boyutunda yuvarlak köşeli dikdörtgen, aynı homografiyle çarpılır.
 # ROUND = köşe yarıçapı / ekran genişliği; HOLE = kamera deliği (x, y, r) ekran genişliği oranında.
 import os
+OCCLUDE = os.environ.get("OCCLUDE") == "1"
 ROUND = float(os.environ.get("ROUND", "0")); HOLE = [float(v) for v in os.environ["HOLE"].split(",")] if os.environ.get("HOLE") else None
 TAP = [float(v) for v in sys.argv[8].split(",")] if len(sys.argv) > 8 else None
 def tap(img, i):
@@ -71,6 +72,25 @@ for i in range(N):
         edge = cv2.GaussianBlur(edge, (5, 5), 0)[..., None]
         gray = cv2.cvtColor(bgd, cv2.COLOR_BGR2GRAY)[..., None].astype(np.float32) * 0.55
         bgd = (bgd * (1 - edge) + gray * edge).astype(np.uint8)
+        if OCCLUDE:
+            # ekranın önündeki parmak (Duvar klibi, 7.12.2026): maske içinde yeşil OLMAYAN büyük bölge parmaktır, orijinal kalır.
+            # Yarı saydam açık yeşil işaretler hâlâ yeşilimsi (G > R, B) → parmak sayılmaz; çerçeve kenarındaki ince koyu şerit
+            # büyük bölge olmadığı için açmayla düşer.
+            bi = bg.astype(np.int16); gn = bi[..., 1] - np.maximum(bi[..., 0], bi[..., 2])
+            occ = ((gn < 25) & (al[..., 0] > 0.3)).astype(np.uint8)
+            occ = cv2.morphologyEx(occ, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9)))
+            n_, lab_, st_, _ = cv2.connectedComponentsWithStats(occ)
+            keep = np.zeros_like(occ)
+            for j in range(1, n_):
+                if st_[j, cv2.CC_STAT_AREA] > 1500: keep[lab_ == j] = 1
+            # yumuşak kenar: parmağın çevresinde (maskenin biraz dışı dahil — yoksa kenar karartması parmağı çizgiyle keser)
+            # yeşillik azaldıkça parmak; geçiş piksellerinin yeşil yansıması bastırılır
+            region = cv2.dilate(keep, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (31, 31))).astype(np.float32)
+            soft = (np.clip((45 - gn) / 35, 0, 1) * region)
+            soft = cv2.GaussianBlur(soft, (3, 3), 0)[..., None]
+            ds = bi.copy(); ds[..., 1] = np.where(region > 0, np.minimum(ds[..., 1], np.maximum(ds[..., 0], ds[..., 2]) + 4), ds[..., 1])
+            al = al * (1 - soft)
+            bgd = (bgd * (1 - soft) + ds.astype(np.uint8) * soft).astype(np.uint8)
         comp = (warp * al + bgd * (1 - al)).astype(np.uint8)
         ff.stdin.write(comp.tobytes()); continue
     hsv = cv2.cvtColor(bg, cv2.COLOR_BGR2HSV)
