@@ -11559,7 +11559,9 @@ app.get('/api/color-extract', async (req, res) => {
 
     const buf = await fetch(url);
     // 16x16'ya küçült, ham piksel olarak al
-    const { data, info } = await sharp(buf)
+    // failOn none: sonu kesik yüklenmiş görsel (ör. Beykozrun logosu, eksik JPEG) her istekte hata
+    // satırı yazıyordu; tarayıcı onu çiziyor, renk de okunabiliyor.
+    const { data, info } = await sharp(buf, { failOn: 'none' })
       .resize(16, 16, { fit: 'fill' })
       .removeAlpha()
       .raw()
