@@ -60,7 +60,8 @@ const multer = require('multer');
 const sharp = require('sharp');
 const path = require('path');
 const fs = require('fs');
-const apn = require('apn');
+// Bakımlı çatal: eski apn 2.x'in http2 kütüphanesi her gün MaxListenersExceededWarning yazıyordu.
+const apn = require('@parse/node-apn');
 const tzLookup = require('tz-lookup');
 
 // Kritik env var kontrolü — eksikse başlatma
