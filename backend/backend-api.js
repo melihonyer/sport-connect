@@ -7143,35 +7143,19 @@ async function metSeries(lat, lng) {
   return p;
 }
 
-app.get('/api/trainings/:id/weather', optionalAuth, async (req, res) => {
+// Tek etkinliğin tahmini (satır: location_lat/lng, start_utc). Hata fırlatmaz.
+async function trainingWeather(row) {
   try {
-    const r = await pool.query(
-      `SELECT t.location_lat, t.location_lng, t.team_id, t.is_public, teams.is_private AS team_is_private,
-              ${trainingUtcExpr('t')} AS start_utc
-         FROM trainings t LEFT JOIN teams ON teams.id = t.team_id
-        WHERE t.id = $1`,
-      [req.params.id]
-    );
-    if (r.rows.length === 0) return res.status(404).json({ error: 'Not found' });
-    const row = r.rows[0];
-    if (row.team_is_private && !row.is_public) {
-      const member = req.user && (await pool.query(
-        'SELECT 1 FROM team_members WHERE team_id = $1 AND user_id = $2', [row.team_id, req.user.id]
-      )).rows.length > 0;
-      if (!member) return res.status(404).json({ error: 'Not found' });
-    }
     const lat = Number(row.location_lat), lng = Number(row.location_lng);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) return res.json({ available: false, reason: 'no_location' });
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) return { available: false, reason: 'no_location' };
     const start = new Date(row.start_utc).getTime();
-    if (!Number.isFinite(start) || start < Date.now() - 60 * 60e3) return res.json({ available: false, reason: 'past' });
-
+    if (!Number.isFinite(start) || start < Date.now() - 60 * 60e3) return { available: false, reason: 'past' };
+    // MET ~9,5 gün veriyor; daha uzağı için sorgu atılmaz.
+    if (start > Date.now() + 10 * 86400e3) return { available: false, reason: 'too_far' };
     const series = await metSeries(lat, lng);
-    if (!series.length) return res.json({ available: false, reason: 'unavailable' });
+    if (!series.length) return { available: false, reason: 'unavailable' };
     const last = Date.parse(series[series.length - 1].time);
-    if (start > last + 6 * 3600e3) {
-      res.set('Cache-Control', 'public, max-age=3600');
-      return res.json({ available: false, reason: 'too_far' });
-    }
+    if (start > last + 6 * 3600e3) return { available: false, reason: 'too_far' };
     // Başlangıçtan önceki en yakın kayıt (yoksa ilki); özet önce 1, sonra 6/12 saatlik bloktan.
     let pick = series[0], next = null;
     for (let i = 0; i < series.length; i++) {
@@ -7190,9 +7174,8 @@ app.get('/api/trainings/:id/weather', optionalAuth, async (req, res) => {
       }
     }
     const symbol = block.summary?.symbol_code || null;
-    if (!symbol || !Number.isFinite(inst.air_temperature)) return res.json({ available: false, reason: 'unavailable' });
-    res.set('Cache-Control', 'public, max-age=900');
-    res.json({
+    if (!symbol || !Number.isFinite(inst.air_temperature)) return { available: false, reason: 'unavailable' };
+    return {
       available: true,
       at: pick.time,
       symbol,
@@ -7200,10 +7183,51 @@ app.get('/api/trainings/:id/weather', optionalAuth, async (req, res) => {
       wind_kmh: Number.isFinite(inst.wind_speed) ? Math.round(inst.wind_speed * 3.6) : null,
       precip_mm: Number.isFinite(block.details?.precipitation_amount) ? Math.round(block.details.precipitation_amount * 10) / 10 : null,
       source: 'MET Norway',
-    });
+    };
+  } catch (e) {
+    console.error('[weather]', e.message);
+    return { available: false, reason: 'unavailable' };
+  }
+}
+
+// Görme kuralı: gizli takımın herkese kapalı etkinliği yalnız üyeye (rota ucuyla aynı).
+const WEATHER_ROWS_SQL = `
+  SELECT t.id, t.location_lat, t.location_lng, ${trainingUtcExpr('t')} AS start_utc
+    FROM trainings t LEFT JOIN teams ON teams.id = t.team_id
+   WHERE t.id = ANY($1::int[])
+     AND (NOT COALESCE(teams.is_private, false) OR t.is_public
+          OR EXISTS (SELECT 1 FROM team_members m WHERE m.team_id = t.team_id AND m.user_id = $2))`;
+
+app.get('/api/trainings/:id/weather', optionalAuth, async (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  if (!Number.isInteger(id)) return res.status(404).json({ error: 'Not found' });
+  try {
+    const r = await pool.query(WEATHER_ROWS_SQL, [[id], req.user?.id || null]);
+    if (r.rows.length === 0) return res.status(404).json({ error: 'Not found' });
+    const w = await trainingWeather(r.rows[0]);
+    if (w.available) res.set('Cache-Control', 'public, max-age=900');
+    res.json(w);
   } catch (e) {
     console.error('[weather]', e.message);
     res.json({ available: false, reason: 'unavailable' });
+  }
+});
+
+// Liste kartları için toplu: ?ids=1,2,3 (en çok 60) → { weather: { id: {...} } }. Görülemeyen id dönmez.
+app.get('/api/weather/trainings', optionalAuth, async (req, res) => {
+  const ids = [...new Set(String(req.query.ids || '').split(',').map((x) => parseInt(x, 10)).filter(Number.isInteger))].slice(0, 60);
+  if (!ids.length) return res.json({ weather: {} });
+  try {
+    const r = await pool.query(WEATHER_ROWS_SQL, [ids, req.user?.id || null]);
+    const out = {};
+    // MET'e aynı anda en çok 6 sorgu (kullanım kuralı: saniyede 20'yi geçme).
+    for (let i = 0; i < r.rows.length; i += 6) {
+      await Promise.all(r.rows.slice(i, i + 6).map(async (row) => { out[row.id] = await trainingWeather(row); }));
+    }
+    res.json({ weather: out });
+  } catch (e) {
+    console.error('[weather] toplu:', e.message);
+    res.json({ weather: {} });
   }
 });
 

@@ -87,7 +87,7 @@ import SharedLocationPicker from "./LocationPicker";
 import RouteField from "./RouteField";
 import { sportStyle, SPORT_HEAD_BG } from "./sportStyle";
 import { DropZone, useFileDrop } from "./FileDrop";
-import { WeatherCard } from "./Weather.jsx";
+import { WeatherCard, WeatherInline } from "./Weather.jsx";
 import RouteAnnounce, { ROUTE_ANNOUNCE_UNTIL, ROUTE_ANNOUNCE_KEY, ROUTE_ANNOUNCE_RESUME } from "./RouteAnnounce";
 import { formatRouteDistance, routeToGpx } from "./gpxRoute.js";
 import { BadgesView, BadgeArt, badgeText } from "./Badges.jsx";
@@ -5464,12 +5464,16 @@ export default function Muuvlink() {
           {subtitleName && training.location_name && <span className="mx-2">-</span>}
           {training.location_name && <span>{training.location_name}</span>}
         </p>
-        {distanceKm != null && (
-          <p className="text-xs text-brand-600 font-medium flex items-center gap-1">
-            <Navigation2 className="w-3 h-3"/>
-            {distanceKm < 1 ? `${Math.round(distanceKm * 1000)} m ${t("trainings.away")}` : `${distanceKm.toFixed(1)} km ${t("trainings.away")}`}
-          </p>
-        )}
+        {/* Mesafe + hava tahmini (yalnız ~9 gün içindeki etkinlikte; Weather.jsx toplu ister) */}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          {distanceKm != null && (
+            <p className="text-xs text-brand-600 font-medium flex items-center gap-1">
+              <Navigation2 className="w-3 h-3"/>
+              {distanceKm < 1 ? `${Math.round(distanceKm * 1000)} m ${t("trainings.away")}` : `${distanceKm.toFixed(1)} km ${t("trainings.away")}`}
+            </p>
+          )}
+          {hasCoords && <WeatherInline trainingId={training.id} t={t} />}
+        </div>
       </div>
 
       {/* Sağ ok */}

@@ -29,19 +29,47 @@ export function weatherKind(symbol = "") {
 }
 
 // Aynı etkinliğin tahmini sayfa açık kaldıkça tekrar sorulmasın (harita kartı açılıp kapanıyor).
+// Liste kartları aynı anda istediği için istekler 40 ms toplanıp TEK istekle gider
+// (GET /api/weather/trainings?ids=…, en çok 60).
 const memo = new Map(); // id → { at, data }
+const waiters = new Map(); // id → [resolve]
+let timer = null;
+function flush() {
+  timer = null;
+  const ids = [...waiters.keys()];
+  const batches = [];
+  for (let i = 0; i < ids.length; i += 60) batches.push(ids.slice(i, i + 60));
+  const token = localStorage.getItem("token");
+  for (const batch of batches) {
+    const cbs = batch.map((id) => [id, waiters.get(id)]);
+    batch.forEach((id) => waiters.delete(id));
+    fetch(`${API_URL}/weather/trainings?ids=${batch.join(",")}`, token ? { headers: { Authorization: `Bearer ${token}` } } : undefined)
+      .then((r) => (r.ok ? r.json() : { weather: {} }))
+      .catch(() => ({ weather: {} }))
+      .then((d) => {
+        for (const [id, fns] of cbs) {
+          const w = d.weather?.[id] || { available: false, reason: "unavailable" };
+          memo.set(id, { at: Date.now(), data: w });
+          fns.forEach((fn) => fn(w));
+        }
+      });
+  }
+}
+function loadWeather(id) {
+  const hit = memo.get(id);
+  if (hit && Date.now() - hit.at < 15 * 60e3) return Promise.resolve(hit.data);
+  return new Promise((resolve) => {
+    if (!waiters.has(id)) waiters.set(id, []);
+    waiters.get(id).push(resolve);
+    if (!timer) timer = setTimeout(flush, 40);
+  });
+}
 export function useTrainingWeather(id, enabled = true) {
   const [data, setData] = useState(() => memo.get(id)?.data || null);
   useEffect(() => {
     if (!id || !enabled) return;
-    const hit = memo.get(id);
-    if (hit && Date.now() - hit.at < 15 * 60e3) { setData(hit.data); return; }
     let off = false;
-    const token = localStorage.getItem("token");
-    fetch(`${API_URL}/trainings/${id}/weather`, token ? { headers: { Authorization: `Bearer ${token}` } } : undefined)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (!d) return; memo.set(id, { at: Date.now(), data: d }); if (!off) setData(d); })
-      .catch(() => {});
+    loadWeather(id).then((d) => { if (!off) setData(d); });
     return () => { off = true; };
   }, [id, enabled]);
   return data;
@@ -86,7 +114,7 @@ export function WeatherCard({ trainingId, t, className = "" }) {
           </div>
         </div>
       </div>
-      <p className="mt-3 text-[11px] text-slate-400">{t("weather.source")}</p>
+      <p className="mt-3 text-[9px] text-slate-300">{t("weather.source")}</p>
     </div>
   );
 }
@@ -107,9 +135,24 @@ export function WeatherPopupRow({ trainingId, t }) {
         <div style={{ fontSize: "11px", opacity: 0.8, marginTop: "2px" }}>
           {[w.wind_kmh != null && t ? fmt(t, "weather.wind", w.wind_kmh) : null,
             w.precip_mm > 0 && t ? fmt(t, "weather.precip", w.precip_mm) : null].filter(Boolean).join(" · ")}
-          {" · "}MET Norway
         </div>
+        <div style={{ fontSize: "8px", color: "#94a3b8", opacity: 0.7, marginTop: "1px" }}>MET Norway</div>
       </div>
     </div>
+  );
+}
+
+// Liste kartı: mesafe satırının yanında küçük satır. Yalnız ~9 gün içindeki etkinlikte görünür.
+export function WeatherInline({ trainingId, t }) {
+  const w = useTrainingWeather(trainingId);
+  if (!w?.available) return null;
+  const [Icon, key] = weatherKind(w.symbol);
+  return (
+    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-brand-600">
+      <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+      <span className="font-semibold">{w.temp}°</span>
+      <span>{t(`weather.${key}`)}</span>
+      <span className="text-[8px] font-normal text-slate-300">MET Norway</span>
+    </span>
   );
 }
