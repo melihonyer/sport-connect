@@ -613,6 +613,17 @@ geçtiğini görür (Melih'in fikri; örnek: Urla'dan çıkan sürüşe Balıkl�
   ortak: kopya canlının bağlantılarını yer. İşlem havuzu (6543) + `max: 2` kullanılır, zamanlanmış
   işler (hatırlatma, aktivasyon e-postası, purge) ve e-posta anahtarı kapatılır.
 
+## Hava tahmini (10 Aralık 2026, Melih istedi)
+
+Etkinliğin gün ve saatindeki tahmin, etkinlik sayfasında büyük kart (`WeatherCard`) ve haritadaki etkinlik kartında satır
+(`WeatherPopupRow`, yalnız kart açılınca sorulur). Kod `Weather.jsx`, metinler `weather.*` (7 dil).
+- Kaynak **MET Norway** (api.met.no Locationforecast 2.0): anahtar yok, ticari kullanım serbest, CC BY 4.0 → kaynak satırı
+  ("Veri: MET Norway") KALDIRILMAZ. Tanıtıcı User-Agent zorunlu (`WEATHER_UA`, kişisel e-posta yazılmaz).
+- Uç `GET /api/trainings/:id/weather` (görme kuralı rota ucuyla aynı). Koordinat 2 haneye yuvarlanıp önbelleklenir (Expires'a göre
+  30 dk–3 saat). ~9 gün ilerisi; ötesi `too_far` → sayfada "9 gün kala görünür" notu, haritada hiçbir şey. Geçmiş/konumsuzda yok.
+  Saat etkinliğin kendi saat diliminden (`trainingUtcExpr`); 6 saatlik adımlarda sıcaklık/rüzgâr iki kayıt arasından hesaplanır.
+- Tek renk: ikon Deep Teal, zemin `brand-50`. Güneş sarısı/yağmur mavisi gibi hava renkleri kullanılmaz.
+
 ## Haftalık program (9 Kasım 2026, Kailo Clubs'tan uyarlandı)
 
 Takım etkinliği formunda "Her hafta tekrarla" + 4/8/12 hafta. Yalnız takım etkinliği; Training Agents taslağında yok.

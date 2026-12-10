@@ -87,6 +87,7 @@ import SharedLocationPicker from "./LocationPicker";
 import RouteField from "./RouteField";
 import { sportStyle, SPORT_HEAD_BG } from "./sportStyle";
 import { DropZone, useFileDrop } from "./FileDrop";
+import { WeatherCard } from "./Weather.jsx";
 import RouteAnnounce, { ROUTE_ANNOUNCE_UNTIL, ROUTE_ANNOUNCE_KEY, ROUTE_ANNOUNCE_RESUME } from "./RouteAnnounce";
 import { formatRouteDistance, routeToGpx } from "./gpxRoute.js";
 import { BadgesView, BadgeArt, badgeText } from "./Badges.jsx";
@@ -7711,6 +7712,11 @@ export default function Muuvlink() {
             </div>
             )}
           </div>
+
+          {/* Hava tahmini: etkinliğin gün ve saatinde, konumunda (Weather.jsx). Geçmiş/konumsuzda çizilmez. */}
+          {!isPast && selectedTraining.location_lat && selectedTraining.location_lng && (
+            <WeatherCard trainingId={selectedTraining.id} t={t} className="mb-6" />
+          )}
 
           {/* Rota (GPX): yol üstünden katılacaklar nereden geçtiğini görsün */}
           {selectedTraining.route?.points?.length > 1 && (

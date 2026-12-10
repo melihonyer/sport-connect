@@ -7112,6 +7112,101 @@ app.get('/api/trainings/:id/route', optionalAuth, async (req, res) => {
   }
 });
 
+// ── Etkinlik saatindeki hava tahmini (MET Norway, 10 Aralık 2026) ───────────
+// Kaynak api.met.no Locationforecast 2.0: anahtar istemez, ticari kullanım serbest (CC BY 4.0 →
+// arayüzde kaynak satırı ZORUNLU). Kuralları: tanıtıcı User-Agent, koordinat en çok 4 hane, Expires'a
+// uy, gereksiz tekrar sorma. Koordinat 2 haneye yuvarlanıp (~1 km) önbelleklenir; aynı yerdeki
+// etkinlikler tek sorgu yapar. Yaklaşık 9 gün ilerisini verir; ötesi "too_far".
+// Görme kuralı rota ucuyla aynı (gizli takımın herkese kapalı etkinliği yalnız üyeye).
+const WEATHER_UA = 'Muuvlink/1.0 (+https://muuvlink.app)';
+const weatherCache = new Map(); // "lat,lng" → { expires, series }
+const weatherInflight = new Map();
+async function metSeries(lat, lng) {
+  const key = `${lat.toFixed(2)},${lng.toFixed(2)}`;
+  const hit = weatherCache.get(key);
+  if (hit && hit.expires > Date.now()) return hit.series;
+  if (weatherInflight.has(key)) return weatherInflight.get(key);
+  const p = (async () => {
+    const url = `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${lat.toFixed(2)}&lon=${lng.toFixed(2)}`;
+    const resp = await fetch(url, { headers: { 'User-Agent': WEATHER_UA }, signal: AbortSignal.timeout(6000) });
+    if (!resp.ok) throw new Error(`met ${resp.status}`);
+    const body = await resp.json();
+    const series = body?.properties?.timeseries || [];
+    const exp = Date.parse(resp.headers.get('expires') || '');
+    // En az 30 dk, en çok 3 saat sakla.
+    const ttl = Math.min(3 * 3600e3, Math.max(30 * 60e3, Number.isFinite(exp) ? exp - Date.now() : 0));
+    if (weatherCache.size > 800) weatherCache.delete(weatherCache.keys().next().value);
+    weatherCache.set(key, { expires: Date.now() + ttl, series });
+    return series;
+  })().finally(() => weatherInflight.delete(key));
+  weatherInflight.set(key, p);
+  return p;
+}
+
+app.get('/api/trainings/:id/weather', optionalAuth, async (req, res) => {
+  try {
+    const r = await pool.query(
+      `SELECT t.location_lat, t.location_lng, t.team_id, t.is_public, teams.is_private AS team_is_private,
+              ${trainingUtcExpr('t')} AS start_utc
+         FROM trainings t LEFT JOIN teams ON teams.id = t.team_id
+        WHERE t.id = $1`,
+      [req.params.id]
+    );
+    if (r.rows.length === 0) return res.status(404).json({ error: 'Not found' });
+    const row = r.rows[0];
+    if (row.team_is_private && !row.is_public) {
+      const member = req.user && (await pool.query(
+        'SELECT 1 FROM team_members WHERE team_id = $1 AND user_id = $2', [row.team_id, req.user.id]
+      )).rows.length > 0;
+      if (!member) return res.status(404).json({ error: 'Not found' });
+    }
+    const lat = Number(row.location_lat), lng = Number(row.location_lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) return res.json({ available: false, reason: 'no_location' });
+    const start = new Date(row.start_utc).getTime();
+    if (!Number.isFinite(start) || start < Date.now() - 60 * 60e3) return res.json({ available: false, reason: 'past' });
+
+    const series = await metSeries(lat, lng);
+    if (!series.length) return res.json({ available: false, reason: 'unavailable' });
+    const last = Date.parse(series[series.length - 1].time);
+    if (start > last + 6 * 3600e3) {
+      res.set('Cache-Control', 'public, max-age=3600');
+      return res.json({ available: false, reason: 'too_far' });
+    }
+    // Başlangıçtan önceki en yakın kayıt (yoksa ilki); özet önce 1, sonra 6/12 saatlik bloktan.
+    let pick = series[0], next = null;
+    for (let i = 0; i < series.length; i++) {
+      if (Date.parse(series[i].time) <= start) { pick = series[i]; next = series[i + 1] || null; } else break;
+    }
+    const d = pick.data || {};
+    const block = d.next_1_hours || d.next_6_hours || d.next_12_hours || {};
+    // 3. günden sonra kayıtlar 6 saatte bir: sıcaklık ve rüzgâr etkinlik saatine göre iki kayıt arasından.
+    const inst = { ...(d.instant?.details || {}) };
+    const nx = next?.data?.instant?.details;
+    if (nx) {
+      const t0 = Date.parse(pick.time), t1 = Date.parse(next.time);
+      const f = t1 > t0 ? Math.min(1, Math.max(0, (start - t0) / (t1 - t0))) : 0;
+      for (const k of ['air_temperature', 'wind_speed']) {
+        if (Number.isFinite(inst[k]) && Number.isFinite(nx[k])) inst[k] = inst[k] + (nx[k] - inst[k]) * f;
+      }
+    }
+    const symbol = block.summary?.symbol_code || null;
+    if (!symbol || !Number.isFinite(inst.air_temperature)) return res.json({ available: false, reason: 'unavailable' });
+    res.set('Cache-Control', 'public, max-age=900');
+    res.json({
+      available: true,
+      at: pick.time,
+      symbol,
+      temp: Math.round(inst.air_temperature),
+      wind_kmh: Number.isFinite(inst.wind_speed) ? Math.round(inst.wind_speed * 3.6) : null,
+      precip_mm: Number.isFinite(block.details?.precipitation_amount) ? Math.round(block.details.precipitation_amount * 10) / 10 : null,
+      source: 'MET Norway',
+    });
+  } catch (e) {
+    console.error('[weather]', e.message);
+    res.json({ available: false, reason: 'unavailable' });
+  }
+});
+
 // ── Etkinlik görüntülenme sayısı ────────────────────────────────────────────
 // "Kaç kişi baktı" — etkinliği yönetenlere (can_manage) ve platform adminine
 // döner; organizasyon etkinliklerinde herkese (Melih, 1 Ekim 2026). Kişi başına bir kez sayılır (PRIMARY KEY), sayfanın 60 sn'lik

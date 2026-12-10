@@ -1465,6 +1465,26 @@ export const translations = {
   },
 
   // ── ROTA (GPX) — 23 Ekim 2026 ───────────────────────────
+  // Hava tahmini (MET Norway; 10 Aralık 2026)
+  weather: {
+    title: { tr: "Hava tahmini", en: "Weather forecast", de: "Wettervorhersage" },
+    atStart: { tr: "Etkinlik saatinde", en: "At start time", de: "Zur Startzeit" },
+    wind: { tr: "Rüzgâr {n} km/sa", en: "Wind {n} km/h", de: "Wind {n} km/h" },
+    precip: { tr: "Yağış {n} mm", en: "Rain {n} mm", de: "Niederschlag {n} mm" },
+    later: { tr: "Hava tahmini etkinliğe 9 gün kala görünür.", en: "The forecast appears 9 days before the event.", de: "Die Vorhersage erscheint 9 Tage vor dem Termin." },
+    source: { tr: "Veri: MET Norway", en: "Data: MET Norway", de: "Daten: MET Norway" },
+    clear: { tr: "Açık", en: "Clear", de: "Klar" },
+    fair: { tr: "Az bulutlu", en: "Mostly clear", de: "Überwiegend klar" },
+    partly: { tr: "Parçalı bulutlu", en: "Partly cloudy", de: "Teilweise bewölkt" },
+    cloudy: { tr: "Bulutlu", en: "Cloudy", de: "Bewölkt" },
+    fog: { tr: "Sisli", en: "Fog", de: "Nebel" },
+    lightRain: { tr: "Hafif yağmur", en: "Light rain", de: "Leichter Regen" },
+    rain: { tr: "Yağmurlu", en: "Rain", de: "Regen" },
+    heavyRain: { tr: "Kuvvetli yağmur", en: "Heavy rain", de: "Starker Regen" },
+    sleet: { tr: "Karla karışık yağmur", en: "Sleet", de: "Schneeregen" },
+    snow: { tr: "Karlı", en: "Snow", de: "Schnee" },
+    thunder: { tr: "Gök gürültülü sağanak", en: "Thunderstorm", de: "Gewitter" },
+  },
   route: {
     label:      { tr: "Rota (GPX)",              en: "Route (GPX)",              de: "Route (GPX)" },
     drop:       { tr: "GPX dosyasını buraya sürükle ya da tıkla", en: "Drag a GPX file here or click", de: "GPX-Datei hierher ziehen oder klicken" },

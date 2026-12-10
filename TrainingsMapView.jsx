@@ -4,6 +4,7 @@ import { MapContainer, Marker, Popup, Polyline, useMap, useMapEvents } from "rea
 import Supercluster from "supercluster";
 import VectorBasemap from "./VectorBasemap.jsx";
 import { RouteLine } from "./RouteMap.jsx";
+import { WeatherPopupRow } from "./Weather.jsx";
 import { localeOf } from "./i18n.js";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -524,6 +525,8 @@ const TrainingsMapView = ({ trainings, onSelectTraining, t, containerStyle, me =
                       </div>
                       )}
                     </div>
+                    {/* Hava tahmini yalnız kart açıkken sorulur (her işaretçi için değil). */}
+                    {active === tr.id && <WeatherPopupRow trainingId={tr.id} t={t} />}
                     <button onClick={() => onSelectTraining(tr.id)} style={{ width:"100%", padding:"8px 0", borderRadius:"8px", border:"none", cursor:"pointer", background: teamColor, color:"white", fontSize:"12px", fontWeight:700 }}>
                       {t ? t("map.detailBtn") : "Detayı Gör →"}
                     </button>
