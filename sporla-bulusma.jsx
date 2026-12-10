@@ -5393,16 +5393,29 @@ export default function Muuvlink() {
       onClick={(e) => openCardLink(e, () => onClick(training.id))}
       className="group flex items-stretch gap-0 bg-white border-b border-dashed border-slate-100 cursor-pointer transition-colors duration-150 py-6 px-2 hover:bg-slate-50/80 hover:border-slate-200 active:bg-slate-50 no-underline text-inherit"
     >
-      {/* Sol: Takvim ikonu — ay şeridi branşın renginde (sportStyle.jsx; takım kartındaki ikon kutusuyla aynı renk) */}
+      {/* Sol: dik kutu — üstte takımın görseli (11 Aralık 2026, Melih), altında takvim; ay şeridi branşın
+          renginde (sportStyle.jsx). Görsel yalnız http adresiyse; emoji avatar logo sayılmaz → baş harf.
+          Organizatör etkinliğinde organizatör görseli, bireyselde kişi ikonu (kişi fotoğrafı kartta yok). */}
       <div className="flex items-center justify-center w-20 flex-shrink-0 pr-5">
         {(() => {
+          const rawAv = isOrg ? training.image_url : training.team_avatar;
+          const avUrl = rawAv && (rawAv.startsWith("http") || rawAv.startsWith("/uploads/"))
+            ? (rawAv.startsWith("http") ? rawAv : `${BASE_URL}${rawAv}`) : null;
+          const initial = (isOrg ? training.organizer : training.team_name)?.trim()?.[0]?.toLocaleUpperCase(lang === "tr" ? "tr-TR" : lang);
           return (
-            <div className="w-[64px] aspect-square rounded-2xl overflow-hidden bg-slate-50 border border-slate-200 flex flex-col">
+            <div className="w-[64px] rounded-2xl overflow-hidden bg-slate-50 border border-slate-200 flex flex-col">
+              <div className="w-full aspect-square flex items-center justify-center bg-brand-600 text-white">
+                {avUrl
+                  ? <img src={avUrl} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover bg-white" onError={(e) => { e.currentTarget.style.display = "none"; }} />
+                  : (training.team_id || isOrg) && initial
+                    ? <span className="font-display font-bold text-2xl leading-none">{initial}</span>
+                    : isOrg ? <Ticket className="w-6 h-6" aria-hidden="true" /> : <User className="w-6 h-6" aria-hidden="true" />}
+              </div>
               <div className="text-center uppercase font-bold tracking-[0.1em] text-[11px] leading-none pt-[7px] pb-[6px]"
                 style={{ background: sp.color, color: sp.text }}>
                 {month}
               </div>
-              <div className="flex-1 flex items-center justify-center bg-slate-50">
+              <div className="h-[40px] flex items-center justify-center bg-slate-50">
                 <span className="font-display font-medium text-slate-800 leading-none"
                   style={{ fontSize: "1.5rem", letterSpacing: "-0.01em", fontVariantNumeric: "tabular-nums" }}>{day}</span>
               </div>
@@ -5458,13 +5471,6 @@ export default function Muuvlink() {
           </p>
         )}
       </div>
-
-      {/* Organizatör etkinliğinin görseli (varsa) */}
-      {isOrg && training.image_url && (
-        <div className="hidden sm:block flex-shrink-0 self-center ml-3">
-          <img src={training.image_url} alt="" loading="lazy" decoding="async" className="w-16 h-16 rounded-xl object-cover border border-slate-100"/>
-        </div>
-      )}
 
       {/* Sağ ok */}
       <div className="flex items-center pl-4 flex-shrink-0">

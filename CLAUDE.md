@@ -329,6 +329,9 @@ Kurallar:
   gelip mouseleave gelmiyor, takılı kalıyordu).
 - **Kartlar gerçek bağlantı:** `TrainingCard`/`TeamCard` `<a href={trainingPath|teamPath}>` +
   `openCardLink` (düz tıklama SPA, ctrl/cmd/orta tık tarayıcıya; uygulamada hep SPA).
+- **Etkinlik kartının sol kutusu** (11 Aralık 2026, Melih): dik dikdörtgen, üstte takımın görseli, altında takvim (ay şeridi
+  branş renginde), köşeler `rounded-2xl`. Yalnız http/`/uploads/` görseli; emoji avatarda Deep Teal üstünde baş harf. Organizatör
+  etkinliğinde organizatör görseli (sağdaki ayrı görsel kaldırıldı), bireyselde kişi ikonu — kişi fotoğrafı kartta gösterilmez.
 - **Pencereler:** kök `zIndex` ≥ 1000000 (alt menü 999999), `role="dialog" aria-modal`, uzun
   içerikte kök `overflow-y-auto overscroll-contain` + kart `my-auto`. Esc ve Android geri tuşu
   `closeTopOverlayRef`'ten kapatır — yeni pencere oraya da eklenir.
