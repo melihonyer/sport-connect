@@ -1207,6 +1207,9 @@ olan kullanıcı.
   takım (bireysel yayınlanan etkinlik sonradan takıma taşınamıyor). İstisnalar:
   takım sayfasından gelindiyse o takım; Training Agents taslağında takım boş
   kalır (aşağıdaki karar).
+- **Birden çok antrenman** (10 Aralık 2026): biri yayınlanınca sırada antrenman varsa profile atılmaz, form
+  sıradakiyle dolu açılır (`PageHost` key'i kalan sayıyı taşır); sonuncudan sonra profile. Önceden telefonda şeritteki
+  "n antrenman daha bekliyor" kesiliyordu, Melih ikinciyi Training Agents'tan tekrar göndermişti.
 - Karar: antrenmanlar arasında takım/konum hatırlanmaz — değişebilen bir alanı
   önceden doldurmak, yanlış yerde etkinlik yayınlanmasına yol açar.
 

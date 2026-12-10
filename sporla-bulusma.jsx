@@ -4208,12 +4208,16 @@ export default function Muuvlink() {
         umamiTrack("event:create", taCurrent ? { kaynak: "training-agents" } : undefined);
         // Training Agents taslağı varsa yayınlanan antrenmanı düş; sırada
         // başka antrenman varsa şerit onunla görünmeye devam eder.
+        // Sırada antrenman varsa profile atılmaz, form sıradakiyle dolu açılır: telefonda
+        // şerit sıkışık kalıyordu, Melih ikinciyi göremeyip Training Agents'tan tekrar gönderdi (9 Ara 2026).
+        let kalan = 0;
         if (taDraft) {
-          const kalan = taDraft.sessions.length - 1;
+          kalan = taDraft.sessions.length - 1;
           shiftTaDraft();
           if (kalan > 0) showToast(t("ta.more").replace("{n}", kalan), "info");
         }
-        setCurrentPage("profile");
+        if (kalan > 0) window.scrollTo({ top: 0, behavior: "instant" });
+        else setCurrentPage("profile");
         fetchTrainings();
         fetchMyTrainings(token);
       } else {
@@ -10980,7 +10984,7 @@ ${legalWearableHtml(5)}
       )}
       {currentPage === "training-detail" && selectedTraining && <PageHost key={`training-detail-${selectedTraining.id}`} render={TrainingDetailPage} />}
       {currentPage === "team-detail" && selectedTeam && <PageHost key="team-detail" render={TeamDetailPage} />}
-      {currentPage === "create-training" && <PageHost key="create-training" render={CreateTrainingPage} />}
+      {currentPage === "create-training" && <PageHost key={`create-training-${taDraft?.sessions?.length || 0}`} render={CreateTrainingPage} />}
       {currentPage === "create-team" && <CreateTeamPage />}
       {currentPage === "contact" && <ContactPage />}
       {currentPage === "guide" && <GuidePage t={t} onNavigate={openFromGuide} />}
