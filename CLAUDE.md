@@ -1401,6 +1401,14 @@ canlı siteye yönlendirir). Capacitor `server.url` varken yerel dosyaları hiç
 denendi: site açılıyor, Yakınımda çalışıyor. iOS'ta henüz derlenip açılmadı — sonraki iOS sürümünde
 simülatörde bir kez açılışa bakılır.
 
+**iOS 27: UIScene zorunlu (10 Aralık 2026).** 1.2.3 Xcode 27.1 / iOS 27.1 SDK ile derlendi ama eski
+AppDelegate yaşam döngüsündeydi: iOS 27 telefonda açılır açılmaz kapanıyordu (iOS 18'de sorunsuz; bir kullanıcı
+Instagram'dan bildirdi). 1.2.4'te `ios/App/App/SceneDelegate.swift` + Info.plist `UIApplicationSceneManifest`
+(storyboard Main, delegate `$(PRODUCT_MODULE_NAME).SceneDelegate`); link/Universal Link'ler
+`ApplicationDelegateProxy`'ye aktarılır (Capacitor 8.4'te kalındı; Capacitor 9 SwiftUI'ye taşıma ister).
+iOS 27.2 simülatöründe eski derleme kapandı, yenisi açıldı. **Scene bildirimi silinmez**; yeni iOS SDK'sıyla her
+derlemeden önce en yeni iOS simülatöründe bir kez açılış denenir.
+
 **Android konum (30 Ekim 2026, Melih onayladı, 1.3.1 / versionCode 5):** 1.3'e kadar manifest'te konum
 izni yoktu; Android uygulamasında "Yakınımda Ara", kartlardaki mesafe ve "konumumu kullan" hiç
 çalışmıyordu (izin penceresi çıkmadan reddediliyordu). Artık yalnız `ACCESS_COARSE_LOCATION`.
