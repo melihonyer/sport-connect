@@ -627,6 +627,12 @@ tahmini TEK toplu istekle alır (`GET /api/weather/trainings?ids=`, en çok 60, 
 - Uç `GET /api/trainings/:id/weather` (görme kuralı rota ucuyla aynı). Koordinat 2 haneye yuvarlanıp önbelleklenir (Expires'a göre
   30 dk–3 saat). ~9 gün ilerisi; ötesi `too_far` → sayfada "9 gün kala görünür" notu, haritada hiçbir şey. Geçmiş/konumsuzda yok.
   Saat etkinliğin kendi saat diliminden (`trainingUtcExpr`); 6 saatlik adımlarda sıcaklık/rüzgâr iki kayıt arasından hesaplanır.
+  Özet (ikon, yağış) etkinlik saatine en yakın kaydın bloğundan (yoksa 08:00'e 03–09 bloğunun gece ikonu düşüyordu).
+- **Etkinliğin saat dilimi koordinattan `geo-tz` ile** (`resolveTrainingTimezone`, 11 Aralık 2026): `tz-lookup` sınırları kaba,
+  Ayvalık/Sarımsaklı'yı Atina sayıyordu (08:00 etkinlik 09:00'da başlıyor sayılıyordu: hatırlatma, takvim, hava 1 saat kaymıştı).
+  Ayvalık Runforce serisinin 5 etkinliği + seri şablonu (id 12) İstanbul'a düzeltildi (Melih onayladı); diğer 173 etkinlik zaten
+  doğruydu. Denizde (`Etc/…`) eski tablo yedek. `geo-tz` tam sürüm (`/now` DEĞİL — o Türkiye'yi 'Europe/Moscow' sayıyor);
+  sunucuda kurulu (8.1.11), backend `package.json`'da sabit.
 - Tek renk: ikon Deep Teal, zemin `brand-50`. Güneş sarısı/yağmur mavisi gibi hava renkleri kullanılmaz.
 
 ## Haftalık program (9 Kasım 2026, Kailo Clubs'tan uyarlandı)

@@ -63,6 +63,8 @@ const fs = require('fs');
 // Bakımlı çatal: eski apn 2.x'in http2 kütüphanesi her gün MaxListenersExceededWarning yazıyordu.
 const apn = require('@parse/node-apn');
 const tzLookup = require('tz-lookup');
+// Hassas sınır verisi (geo-tz): tz-lookup kıyıda kaba — Ayvalık/Sarımsaklı'yı Atina sayıyordu (11 Aralık 2026).
+const { find: geoTzFind } = require('geo-tz');
 
 // Kritik env var kontrolü — eksikse başlatma
 if (!process.env.JWT_SECRET) {
@@ -786,6 +788,9 @@ const resolveTrainingTimezone = (lat, lng) => {
   const ln = parseFloat(lng);
   if (!Number.isFinite(la) || !Number.isFinite(ln)) return 'Europe/Istanbul';
   try {
+    // Denizde geo-tz "Etc/GMT±n" verir; o zaman kaba tablo (en yakın kara) kullanılır.
+    const precise = geoTzFind(la, ln)?.[0];
+    if (precise && !precise.startsWith('Etc/')) return precise;
     return tzLookup(la, ln) || 'Europe/Istanbul';
   } catch {
     return 'Europe/Istanbul';
@@ -7161,8 +7166,12 @@ async function trainingWeather(row) {
     for (let i = 0; i < series.length; i++) {
       if (Date.parse(series[i].time) <= start) { pick = series[i]; next = series[i + 1] || null; } else break;
     }
+    // Uzak günlerde kayıtlar 6 saatte bir: etkinlik saati sonraki kayda daha yakınsa özeti ondan al
+    // (08:00'deki etkinliğe 03–09 bloğunun gece ikonu düşüyordu).
+    const blockOf = (e) => { const x = e?.data || {}; return x.next_1_hours || x.next_6_hours || x.next_12_hours || null; };
     const d = pick.data || {};
-    const block = d.next_1_hours || d.next_6_hours || d.next_12_hours || {};
+    let block = blockOf(pick) || {};
+    if (next && blockOf(next) && (start - Date.parse(pick.time)) > (Date.parse(next.time) - start)) block = blockOf(next);
     // 3. günden sonra kayıtlar 6 saatte bir: sıcaklık ve rüzgâr etkinlik saatine göre iki kayıt arasından.
     const inst = { ...(d.instant?.details || {}) };
     const nx = next?.data?.instant?.details;
