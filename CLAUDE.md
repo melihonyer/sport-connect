@@ -591,7 +591,8 @@ geçtiğini görür (Melih'in fikri; örnek: Urla'dan çıkan sürüşe Balıkl�
 - Ayrı tablo `training_routes` (trainings'e sütun DEĞİL: `t.*` çeken ~15 liste sorgusu şişerdi).
   Mesafe sunucuda hesaplanır, en çok 5000 nokta. Detay ucu `route` döner; liste/yakınımda yalnız
   `has_route`; Etkinlikler haritası noktaları `GET /api/trainings/:id/route`'tan alır (detay ucu
-  görüntülenme sayardı). Görme kuralı detayla aynı.
+  görüntülenme sayardı). **Etkinlikler/ana sayfa haritasında rotalar HEP çizili** (11 Aralık 2026, Melih: yalnız
+  tıklayınca çıkıyor, açılan kartın arkasında kalıyordu); `has_route` olanların hepsi istenir (en çok 40), seçili olan en üstte. Görme kuralı detayla aynı.
 - PUT'ta `route` alanı yoksa dokunulmaz, `null` silinir. Düzenleme formu yalnız kullanıcı rotayı
   değiştirdiyse gönderir (`routeTouched`): selectedTraining önce rotasız liste verisiyle dolabiliyor.
 - Bileşenler `RouteField.jsx` (form) ve `RouteMap.jsx` (tembel); metinler `route.*` (7 dil). Sığdırmada
@@ -1388,6 +1389,9 @@ gerekmiyor" yazıyordu. Seçim: ATT penceresi (pikseli kapatmak değil).
   uygulamasından Meta'ya hiçbir şey gitmez (JS OTA ile 29 Ekim'de yayına girdi).
 
 ## Mobil uygulama
+
+**Mağazaya göndermeden önce (iOS ve Android) `GENEL/YAYIN-TEST-PROTOKOLU.md` uygulanır**
+(en yeni iOS simülatöründe açılış dahil; 11 Aralık 2026, Muuvlink iOS 27 olayından sonra).
 
 Capacitor `server.url = https://muuvlink.app?src=app` → JS deploy ile OTA gider,
 mağaza güncellemesi gerekmez. Native tarafı değiştiyse `npm run cap:sync`.

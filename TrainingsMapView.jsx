@@ -410,18 +410,27 @@ const API_URL = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? "http://l
 // değil daireye sığar. Verilmezse eskisi gibi.
 const TrainingsMapView = ({ trainings, onSelectTraining, t, containerStyle, me = null, radiusKm = null }) => {
   const [active, setActive] = useState(null);
-  // Seçili etkinliğin rotası (GPX). Liste yalnız has_route bayrağını taşır;
-  // noktalar tıklanınca ayrı uçtan gelir (detay ucu görüntülenme sayardı).
+  // Etkinlik rotaları (GPX) haritada HEP görünür (Melih, 11 Aralık 2026: yalnız tıklayınca
+  // çıkıyor, açılan kartın arkasında kalıyordu). Liste yalnız has_route bayrağını taşır;
+  // noktalar ayrı uçtan gelir (detay ucu görüntülenme sayardı). En çok 40 rota istenir.
   const [routes, setRoutes] = useState({});
+  const routeIds = trainings
+    .filter((tr) => tr.has_route && tr.location_lat && tr.location_lng)
+    .map((tr) => tr.id)
+    .slice(0, 40);
+  const routeKey = routeIds.join(",");
   useEffect(() => {
-    if (!active || routes[active] !== undefined) return;
-    if (!trainings.find((tr) => tr.id === active)?.has_route) return;
+    const missing = routeIds.filter((id) => routes[id] === undefined);
+    if (!missing.length) return;
     const token = localStorage.getItem("token");
-    fetch(`${API_URL}/trainings/${active}/route`, token ? { headers: { Authorization: `Bearer ${token}` } } : undefined)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => setRoutes((prev) => ({ ...prev, [active]: d?.points || null })))
-      .catch(() => {});
-  }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
+    missing.forEach((id) => {
+      setRoutes((prev) => (prev[id] === undefined ? { ...prev, [id]: null } : prev));
+      fetch(`${API_URL}/trainings/${id}/route`, token ? { headers: { Authorization: `Bearer ${token}` } } : undefined)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => { if (d?.points?.length) setRoutes((prev) => ({ ...prev, [id]: d.points })); })
+        .catch(() => {});
+    });
+  }, [routeKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const [teamColors, setTeamColors] = useState({});
   const processingRef = useRef(new Set());
   const mapped = useMemo(
@@ -470,7 +479,9 @@ const TrainingsMapView = ({ trainings, onSelectTraining, t, containerStyle, me =
           <MapSizeFixer/>
           <FitBoundsToTrainings trainings={mapped} disabled={!!(me && radiusKm)}/>
           {me && radiusKm && <MeRadar me={me} radiusKm={radiusKm}/>}
-          {active && routes[active] && <RouteLine points={routes[active]}/>}
+          {/* Seçili etkinliğin rotası en üstte çizilir (rotalar üst üste binerse o görünsün). */}
+          {routeIds.filter((id) => routes[id] && id !== active).map((id) => <RouteLine key={`route-${id}`} points={routes[id]}/>)}
+          {active && routes[active] && <RouteLine key={`route-${active}`} points={routes[active]}/>}
           <ClusteredMarkers points={mapped} renderMarker={(tr, position) => {
             // Organizatör etkinliği (ücretli ya da ücretsiz): adı yazan özel pin.
             // Ücret bilgisi pini değiştirmez, yalnız popup'taki rozeti belirler.
